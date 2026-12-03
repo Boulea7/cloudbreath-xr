@@ -34,7 +34,8 @@ python3 -m venv .venv && .venv/bin/pip install pillow
 # then run the scripts with .venv/bin/python tools/<script>.py
 
 # 1) Rasterise the original CloudBrand vector path (CloudIcons.kt) to the
-#    1024x1024 transparent source with the brand-blue gradient + soft halo.
+#    1024x1024 transparent source: the glowing soft-white cloud with a faint
+#    #4A63E8 base shade and soft white/blue halos, sized to ~400 px wide.
 .venv/bin/python tools/make_cloud_source.py
 #    -> store/source/icon-source-1024.png
 
@@ -52,10 +53,15 @@ limit. Its `--init-source` flag still writes the starter's generic four-point
 sparkle fallback; Cloudbreath does **not** use it — the committed source comes
 from `make_cloud_source.py`.
 
-Best source artwork convention: a 1024×1024 transparent PNG with the mark
-centered inside roughly a 460–560 px safe area. The source is used verbatim as
-the front layer (`icon_3d_layer_2.png`); the script generates the opaque
-inscribed-circle background and the glass ring/plate middle layer around it.
+Best source artwork convention: a 1024×1024 transparent PNG with the mark centered
+at roughly a 400 px width. The source is used verbatim as the front layer
+(`icon_3d_layer_2.png`); `make_icon.py` generates the opaque inscribed-circle
+background (`layer_0`) and a single brand-blue glass card (`layer_1`, box
+x 224..800 / y 316..708, 576×392, radius 100) around it. The 400 px soft-white
+cloud silhouette is ~69% of the card width with ~15% padding on every side, so
+it never touches or clips at the card border. The earlier orbit ring + rounded
+plate double frame was removed to keep the composition to one card plus the
+required circle background.
 
 ## Regenerate the poster and detail image
 

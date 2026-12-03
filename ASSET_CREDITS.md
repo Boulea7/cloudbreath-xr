@@ -9,8 +9,10 @@ CC0 无法定署名义务；按素材库 `CATALOG.md` 的建议，在此逐条�
 原创单色矢量（`app/src/main/kotlin/io/github/boulea7/cloudbreath/ui/CloudIcons.kt`）。
 启动器与商店图标管线全部基于同一个原创云标：`tools/make_cloud_source.py` 把
 `CloudbreathIcons.CloudBrand` 的贝塞尔路径栅格化为 1024×1024 透明源图
-`store/source/icon-source-1024.png`（云蓝渐变 + 柔光晕）；随后
-`tools/make_icon.py --accent '#4A63E8'` 由该源图生成 `store/icon-1024.jpg`、
+`store/source/icon-source-1024.png`（约 400 px 宽的发光柔白云团，带 #4A63E8
+底部淡 shade 与白/蓝柔光晕）；随后
+`tools/make_icon.py --accent '#4A63E8'` 生成品牌蓝玻璃卡片中层并由该源图生成
+`store/icon-1024.jpg`、
 `app/src/main/res/mipmap-xxxhdpi/ic_spatial_launcher.png`、R1001 三层图标
 （`drawable/icon_3d_layer_{0,1,2}.png`）、SDF 深度掩码与 `values/drawables_3d.xml`，
 并通过 `tools/make_icon.py --check` 的内切圆 alpha=255 红线校验。

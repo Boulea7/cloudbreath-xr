@@ -40,8 +40,8 @@ Space/Enter、数字键 1/2/3、C/S/Esc）。练习完成自动打卡；独立�
 
 ![云息详情图：空间呼吸舞台与打卡日历](store/detail-1.jpg)
 
-商店图标 `store/icon-1024.jpg`（1024×1024，白色液态玻璃徽章 + 原创云标；
-包内另有 PXRC-Package-R1001 三层图标与 SDF 深度掩码）：
+商店图标 `store/icon-1024.jpg`（1024×1024，品牌蓝玻璃卡片 + 居中留白的发光柔白云团，
+单一卡片框架；包内另有 PXRC-Package-R1001 三层图标与 SDF 深度掩码）：
 
 ![云息 Cloudbreath 应用图标](store/icon-1024.jpg)
 
