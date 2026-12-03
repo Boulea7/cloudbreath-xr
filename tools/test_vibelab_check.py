@@ -655,12 +655,14 @@ app:
         if not p.is_file():
             self.skipTest("starter vibelab.yaml not present")
         d = vc.yaml_loads(p.read_text(encoding="utf-8"))
-        self.assertEqual(d["app"]["name"], "Hello Space")
-        self.assertEqual(d["app"]["tags"], ["vibelab_server_vibe_app_tag_utility"])
+        self.assertEqual(d["app"]["name"], "云息 Cloudbreath")
+        self.assertEqual(d["app"]["tags"], ["vibelab_server_vibe_app_tag_social_lifestyle"])
         self.assertEqual(d["build"]["features"], ["controller_support"])
         self.assertTrue(d["app"]["description"].startswith("【PICO Space Program 参赛作品】"))
-        self.assertIn("TODO_REPLACE", d["build"]["ai_model"])
+        self.assertNotIn("TODO", d["build"]["ai_model"])
+        self.assertEqual(d["build"]["repo_url"], "https://github.com/Boulea7/cloudbreath-xr")
         self.assertEqual(d["spatial"]["containers"][0]["id"], "MainPlanarWindow")
+        self.assertEqual(d["spatial"]["containers"][1]["id"], "cloudbreath_journal")
 
 
 class ElfAndApkTests(unittest.TestCase):

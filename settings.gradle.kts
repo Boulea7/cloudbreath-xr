@@ -26,5 +26,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "VibeLabStarter"
+rootProject.name = "Cloudbreath"
 include(":app")

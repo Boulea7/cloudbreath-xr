@@ -400,7 +400,7 @@ def make_wide_poster(screenshot: Image.Image | None, font_path: Path | None,
         d.text((cx + 28, cy + 16), chip, font=font_chip, fill=INK)
         cx += cw + 24
 
-    d.text((left_x, 1300), "github.com/Boulea7/vibelab-starter  ·  Fork · Build · Ship to Vibe Lab",
+    d.text((left_x, 1300), "github.com/Boulea7/cloudbreath-xr  ·  Offline spatial breathing  ·  PICO Space Program",
            font=font_footer, fill=INK_MUTED)
 
     # Right-side glass frame with screenshot/mock.

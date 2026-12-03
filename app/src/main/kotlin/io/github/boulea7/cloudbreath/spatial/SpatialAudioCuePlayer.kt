@@ -3,55 +3,25 @@ package io.github.boulea7.cloudbreath.spatial
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
-import com.pico.spatial.core.ecs.LoadType
-import com.pico.spatial.core.ecs.audio.AmbisonicsType
-import com.pico.spatial.core.ecs.audio.AudioResourceConfig
-import com.pico.spatial.core.ecs.resource.AudioResource
 import com.pico.spatial.ui.platform.LocalAudioEffectPlayer
 import com.pico.spatial.ui.platform.SpatialAudioEffectPlayer
 import com.pico.spatial.ui.platform.SpatialSoundEffect
 
 /**
- * Spatial audio cue controller combining:
- * 1) PICO Spatial Core 6.3.4 [AudioResource] preloaded from bundled `assets/audio/spatial_commit_cue.wav`
- *    (ready to attach to ECS [com.pico.spatial.core.ecs.ObjectAudioComponent] / audio library entities), and
- * 2) [LocalAudioEffectPlayer] system spatial cues for immediate UI commit feedback.
+ * UI commit sound feedback via the PICO system spatial effect player
+ * (`LocalAudioEffectPlayer`). These are short system UI sounds (selection /
+ * click / close / success), not bundled audio assets; the app's own content
+ * audio (three CC0 soundscapes + phase bell + completion jingle) lives in
+ * [io.github.boulea7.cloudbreath.audio.AmbientMixer] and is registered in
+ * `ASSET_CREDITS.md`.
  *
- * Strictly deliberate-commit only (never called on hover per SP-ERG-003).
+ * Invoke only on deliberate pinch/button commits — never on hover. Every call
+ * is defensive because the audio local may be a no-op outside the PICO runtime.
  */
 class SpatialAudioCuePlayer(
     private val uiAudioPlayer: SpatialAudioEffectPlayer,
 ) {
-    private var loadedResource: AudioResource? = null
-
-    val isAudioResourceLoaded: Boolean
-        get() = loadedResource != null
-
-    val assetPath: String = COMMIT_CUE_ASSET_PATH
-
-    fun preloadIfNeeded() {
-        if (loadedResource != null) return
-        try {
-            val config = AudioResourceConfig(
-                mixerGroupID = "ui_cues",
-                ambisonicsType = AmbisonicsType.NONE,
-                randomStart = false,
-                loopEnable = false,
-            )
-            loadedResource = AudioResource.load(
-                COMMIT_CUE_RESOURCE_NAME,
-                COMMIT_CUE_ASSET_PATH,
-                LoadType.FROM_ASSETS,
-                config,
-            )
-        } catch (_: Throwable) {
-            // Expected outside PICO OS 6 Spatial Engine native runtime; falls back cleanly to system UI cues.
-            loadedResource = null
-        }
-    }
-
     fun playCommitCue() {
-        preloadIfNeeded()
         playSystemSafe(SpatialSoundEffect.StateSuccess)
     }
 
@@ -68,15 +38,7 @@ class SpatialAudioCuePlayer(
     }
 
     fun release() {
-        val res = loadedResource
-        loadedResource = null
-        if (res != null) {
-            try {
-                res.close()
-            } catch (_: Throwable) {
-                // Ignore native teardown races during shutdown.
-            }
-        }
+        // The system player is owned by the composition/runtime; nothing to free.
     }
 
     private fun playSystemSafe(effect: SpatialSoundEffect) {
@@ -86,19 +48,12 @@ class SpatialAudioCuePlayer(
             // Gracefully no-op when audio service is unavailable.
         }
     }
-
-    companion object {
-        const val COMMIT_CUE_RESOURCE_NAME = "spatial_commit_cue"
-        const val COMMIT_CUE_ASSET_PATH = "audio/spatial_commit_cue.wav"
-    }
 }
 
 @Composable
 fun rememberSpatialAudioCuePlayer(): SpatialAudioCuePlayer {
     val uiAudioPlayer = LocalAudioEffectPlayer.current
-    val cuePlayer = remember(uiAudioPlayer) {
-        SpatialAudioCuePlayer(uiAudioPlayer).apply { preloadIfNeeded() }
-    }
+    val cuePlayer = remember(uiAudioPlayer) { SpatialAudioCuePlayer(uiAudioPlayer) }
     DisposableEffect(cuePlayer) {
         onDispose { cuePlayer.release() }
     }

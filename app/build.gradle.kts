@@ -18,7 +18,9 @@ android {
         versionName = "0.1.0"
 
         ndk { abiFilters.add("arm64-v8a") }
-        androidResources { noCompress += listOf(".bundle", ".glb", ".ktx", ".usdz") }
+        // .ogg CC0 soundscapes are stored uncompressed so MediaPlayer/SoundPool can
+        // open them via AssetFileDescriptor (SPEC 7.2).
+        androidResources { noCompress += listOf(".bundle", ".glb", ".ktx", ".usdz", ".ogg", ".wav") }
     }
 
     buildTypes {

@@ -4,13 +4,15 @@ import android.os.Build
 import android.os.Bundle
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
-import io.github.boulea7.cloudbreath.state.HelloStarterController
+import io.github.boulea7.cloudbreath.state.CloudbreathController
 import com.pico.spatial.ui.platform.stub.SpatialLaunchActivity
 
 /**
- * Spatial entry Activity wired with Android 13+/16 [OnBackInvokedCallback]
- * so PICO 6DoF controller Y/B Back dismisses the Subwindow inspector or returns
- * to the Hello tab cleanly before closing the application.
+ * Spatial entry Activity wired with the Android 13+/16 [OnBackInvokedCallback]
+ * so the PICO 6DoF controller Y/B back gesture and the system back path run
+ * the Cloudbreath priority chain (SPEC §8 input mapping):
+ * clear-data confirm -> end confirm -> settings Subwindow -> active session
+ * end-confirm -> completion panel -> journal window -> close the activity.
  */
 class LaunchActivity : SpatialLaunchActivity() {
     private var backCallback: OnBackInvokedCallback? = null
@@ -20,7 +22,7 @@ class LaunchActivity : SpatialLaunchActivity() {
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val callback = OnBackInvokedCallback {
-                val handled = HelloStarterController.shared.handleSpatialBackNavigation()
+                val handled = CloudbreathController.shared.handleBackNavigation()
                 if (!handled) {
                     finish()
                 }

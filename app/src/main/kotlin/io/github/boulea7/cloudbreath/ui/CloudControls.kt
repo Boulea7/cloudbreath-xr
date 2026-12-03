@@ -1,0 +1,211 @@
+package io.github.boulea7.cloudbreath.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.pico.spatial.ui.design.Icon
+import com.pico.spatial.ui.design.Slider
+import com.pico.spatial.ui.design.Switch
+import com.pico.spatial.ui.design.Text
+import io.github.boulea7.cloudbreath.tokens.CloudbreathTokens
+import io.github.boulea7.cloudbreath.tokens.cloudGlassSurface
+import io.github.boulea7.cloudbreath.tokens.spatialHitTarget
+import com.pico.spatial.ui.foundation.hover.spatialHoverEffect
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.Role
+import kotlin.math.roundToInt
+
+/** Section heading used in the config panel and settings Subwindow. */
+@Composable
+fun CloudSectionLabel(
+    text: String,
+    textScale: Float,
+    modifier: Modifier = Modifier,
+) {
+    Text(
+        text = text,
+        modifier = modifier,
+        fontSize = CloudbreathTokens.scaled(CloudbreathTokens.SectionSize, textScale),
+        fontWeight = CloudbreathTokens.StrongWeight,
+        color = CloudbreathTokens.TextPrimary,
+    )
+}
+
+/** Label + PICO switch row; the switch carries the 60dp hit target. */
+@Composable
+fun CloudToggleRow(
+    label: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    textScale: Float,
+    modifier: Modifier = Modifier,
+    contentDescription: String = label,
+    enabled: Boolean = true,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = CloudbreathTokens.HitMin),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(CloudbreathTokens.GapMin),
+    ) {
+        Text(
+            text = label,
+            modifier = Modifier.weight(1f),
+            fontSize = CloudbreathTokens.scaled(CloudbreathTokens.BodySize, textScale),
+            fontWeight = CloudbreathTokens.BodyWeight,
+            color = CloudbreathTokens.TextPrimary,
+        )
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            enabled = enabled,
+            modifier = Modifier
+                .spatialHitTarget()
+                .semantics { this.contentDescription = contentDescription },
+        )
+    }
+}
+
+/** Label + percentage + PICO volume slider (0..1). */
+@Composable
+fun CloudVolumeRow(
+    label: String,
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    textScale: Float,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(CloudbreathTokens.GapMin),
+        ) {
+            if (icon != null) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = if (enabled) CloudbreathTokens.AccentInk else CloudbreathTokens.TextMuted,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+            Text(
+                text = label,
+                modifier = Modifier.weight(1f),
+                fontSize = CloudbreathTokens.scaled(CloudbreathTokens.MetaSize, textScale),
+                fontWeight = CloudbreathTokens.BodyWeight,
+                color = CloudbreathTokens.TextSecondary,
+            )
+            Text(
+                text = "${(value.coerceIn(0f, 1f) * 100).roundToInt()}%",
+                fontSize = CloudbreathTokens.scaled(CloudbreathTokens.MetaSize, textScale),
+                fontWeight = CloudbreathTokens.StrongWeight,
+                color = CloudbreathTokens.TextMuted,
+            )
+        }
+        Slider(
+            value = value.coerceIn(0f, 1f),
+            onValueChange = onValueChange,
+            enabled = enabled,
+            valueRange = 0f..1f,
+            modifier = Modifier
+                .fillMaxWidth()
+                .spatialHitTarget(),
+        )
+    }
+}
+
+/**
+ * A selectable glass chip / card with the native gaze-hover treatment and a
+ * 60dp minimum hit target. Selected chips use the cloud-blue fill + gradient
+ * rim; unselected use the milk-glass surface.
+ */
+@Composable
+fun CloudChoiceChip(
+    label: String,
+    selected: Boolean,
+    enabled: Boolean,
+    textScale: Float,
+    opaque: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    leadingIcon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    contentDescription: String? = null,
+    compact: Boolean = false,
+) {
+    val shape = RoundedCornerShape(CloudbreathTokens.RadiusControl)
+    val fill = if (selected) CloudbreathTokens.AccentSurface else CloudbreathTokens.GlassSurface
+    val rim = if (selected) CloudbreathTokens.SelectedRim else CloudbreathTokens.EdgeLight
+    Box(
+        modifier = modifier
+            .heightIn(min = CloudbreathTokens.HitMin)
+            .cloudGlassSurface(shape = shape, fill = fill, opaque = opaque, rim = rim)
+            .spatialHoverEffect()
+            .clickable(
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .semantics {
+                this.contentDescription = contentDescription ?: label
+                this.selected = selected
+            }
+            .alpha(if (enabled) 1f else 0.5f)
+            .padding(horizontal = if (compact) 8.dp else 14.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (leadingIcon != null) {
+                Icon(
+                    imageVector = leadingIcon,
+                    contentDescription = null,
+                    tint = if (selected) CloudbreathTokens.TextOnAccent else CloudbreathTokens.AccentInk,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            Text(
+                text = label,
+                fontSize = CloudbreathTokens.scaled(
+                    if (compact) CloudbreathTokens.MetaSize else CloudbreathTokens.BodySize,
+                    textScale,
+                ),
+                fontWeight = CloudbreathTokens.StrongWeight,
+                color = if (selected) CloudbreathTokens.TextOnAccent else CloudbreathTokens.TextPrimary,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+/** Thin warm hairline divider (never a dark stroke). */
+@Composable
+fun CloudDivider(modifier: Modifier = Modifier) {
+    androidx.compose.foundation.layout.Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp)
+            .heightIn(min = 1.dp)
+            .background(CloudbreathTokens.Hairline),
+    )
+}

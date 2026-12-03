@@ -1,0 +1,537 @@
+package io.github.boulea7.cloudbreath.ui
+
+import android.view.KeyEvent as AndroidKeyEvent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.pico.spatial.ui.design.Button
+import com.pico.spatial.ui.design.ButtonDefaults
+import com.pico.spatial.ui.design.Icon
+import com.pico.spatial.ui.design.IconButton
+import com.pico.spatial.ui.design.LocalContentColor
+import com.pico.spatial.ui.design.Text
+import com.pico.spatial.ui.design.icons.PicoIcons
+import com.pico.spatial.ui.design.icons.outlined.ArrowLeft
+import com.pico.spatial.ui.design.icons.outlined.ArrowRight
+import com.pico.spatial.ui.design.icons.outlined.Check
+import com.pico.spatial.ui.platform.containers.LocalSpatialNavigator
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import io.github.boulea7.cloudbreath.core.BreathMode
+import io.github.boulea7.cloudbreath.core.CalendarMonth
+import io.github.boulea7.cloudbreath.core.CheckIn
+import io.github.boulea7.cloudbreath.core.CloudbreathCalendar
+import io.github.boulea7.cloudbreath.core.JournalStats
+import io.github.boulea7.cloudbreath.core.MonthCell
+import io.github.boulea7.cloudbreath.i18n.CloudbreathCopy
+import io.github.boulea7.cloudbreath.i18n.CloudbreathStrings
+import io.github.boulea7.cloudbreath.state.CloudbreathController
+import io.github.boulea7.cloudbreath.tokens.CloudbreathTokens
+import io.github.boulea7.cloudbreath.tokens.cloudGlassSurface
+import io.github.boulea7.cloudbreath.tokens.spatialHitTarget
+
+/** Stable container id for the independent check-in journal window (SPEC 5.2). */
+const val CLOUDBREATH_JOURNAL_ID: String = "cloudbreath_journal"
+
+/**
+ * The independent second planar window: four headline metrics, the Monday-first
+ * 6x7 check-in calendar with five cloud-blue intensity tiers + check marks +
+ * today ring, and the bounded recent-records list. It only reads the shared
+ * [CloudbreathController.journalView]; every check-in written by the main
+ * window recomposes this window immediately (same singleton / process).
+ */
+@Composable
+fun JournalWindow(controller: CloudbreathController) {
+    val copy = CloudbreathStrings.forLocale(controller.settings.locale)
+    val ts = controller.settings.textScale
+    val opaque = controller.settings.reduceTransparency
+    val navigator = LocalSpatialNavigator.current
+
+    val view = controller.journalView
+    val calendar = remember { CloudbreathCalendar() }
+    val nowMs = remember { System.currentTimeMillis() }
+    val today = remember(nowMs) { calendar.today(nowMs) }
+    var yearMonth by remember { mutableStateOf(today.year to today.monthValue) }
+
+    val month: CalendarMonth = remember(view.revision, yearMonth, today) {
+        JournalStats.monthGrid(
+            year = yearMonth.first,
+            month = yearMonth.second,
+            checkIns = view.checkIns,
+            today = today,
+        )
+    }
+    val recent: List<CheckIn> = remember(view.revision) {
+        JournalStats.recent(view.checkIns)
+    }
+    val stats = view.stats
+
+    fun closeJournal() {
+        runCatching {
+            navigator.closeWindowContainer(CLOUDBREATH_JOURNAL_ID, CLOUDBREATH_JOURNAL_ID)
+        }
+        controller.markJournalClosed()
+    }
+
+    // Let the activity-level back chain close this window too.
+    DisposableEffect(navigator) {
+        controller.registerJournalCloser { closeJournal() }
+        onDispose {
+            controller.registerJournalCloser(null)
+            // Also covers closure via the system window affordance.
+            controller.markJournalClosed()
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .onPreviewKeyEvent { event ->
+                val native = event.nativeKeyEvent
+                if (native.action != android.view.KeyEvent.ACTION_DOWN) return@onPreviewKeyEvent false
+                when (native.keyCode) {
+                    AndroidKeyEvent.KEYCODE_ESCAPE, AndroidKeyEvent.KEYCODE_C -> {
+                        closeJournal()
+                        true
+                    }
+                    else -> false
+                }
+            }
+            .padding(CloudbreathTokens.WindowPadding)
+            .cloudGlassSurface(
+                shape = RoundedCornerShape(CloudbreathTokens.RadiusWindow),
+                fill = CloudbreathTokens.GlassWindow,
+                opaque = opaque,
+            )
+            .padding(CloudbreathTokens.WindowPadding),
+        verticalArrangement = Arrangement.spacedBy(CloudbreathTokens.GapMin),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(CloudbreathTokens.GapMin),
+        ) {
+            // 1. Title + close -------------------------------------------------
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Icon(
+                        imageVector = CloudbreathIcons.Calendar,
+                        contentDescription = null,
+                        tint = CloudbreathTokens.AccentInk,
+                        modifier = Modifier.size(28.dp),
+                    )
+                    Text(
+                        text = copy.journalTitle,
+                        fontSize = CloudbreathTokens.scaled(CloudbreathTokens.TitleSize, ts),
+                        fontWeight = CloudbreathTokens.StrongWeight,
+                        color = CloudbreathTokens.TextPrimary,
+                    )
+                }
+                Button(
+                    onClick = { closeJournal() },
+                    modifier = Modifier.spatialHitTarget(),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = CloudbreathTokens.AccentSurface,
+                        contentColor = CloudbreathTokens.TextOnAccent,
+                    ),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(
+                            imageVector = PicoIcons.Outlined.ArrowLeft,
+                            contentDescription = null,
+                            tint = CloudbreathTokens.TextOnAccent,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Text(
+                            text = copy.journalClose,
+                            fontSize = CloudbreathTokens.scaled(CloudbreathTokens.MetaSize, ts),
+                            fontWeight = CloudbreathTokens.StrongWeight,
+                        )
+                    }
+                }
+            }
+
+            // 2. Four headline metrics ----------------------------------------
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(CloudbreathTokens.GapMin),
+            ) {
+                MetricTile(
+                    value = stats?.streak ?: 0,
+                    label = copy.statStreak,
+                    textScale = ts,
+                    opaque = opaque,
+                    modifier = Modifier.weight(1f),
+                )
+                MetricTile(
+                    value = stats?.totalMinutes ?: 0,
+                    label = copy.statTotalMinutes,
+                    textScale = ts,
+                    opaque = opaque,
+                    modifier = Modifier.weight(1f),
+                )
+                MetricTile(
+                    value = stats?.sessionCount ?: view.checkIns.size,
+                    label = copy.statSessions,
+                    textScale = ts,
+                    opaque = opaque,
+                    modifier = Modifier.weight(1f),
+                )
+                MetricTile(
+                    value = stats?.monthDays ?: 0,
+                    label = copy.statMonthDays,
+                    textScale = ts,
+                    opaque = opaque,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+
+            // 3. Month calendar ------------------------------------------------
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .cloudGlassSurface(
+                        shape = RoundedCornerShape(CloudbreathTokens.RadiusPanel),
+                        fill = CloudbreathTokens.GlassCard,
+                        opaque = opaque,
+                    )
+                    .padding(CloudbreathTokens.PanelPadding),
+                verticalArrangement = Arrangement.spacedBy(CloudbreathTokens.GapMin),
+            ) {
+                val canGoNext = yearMonth.first < today.year ||
+                    (yearMonth.first == today.year && yearMonth.second < today.monthValue)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    IconButton(
+                        onClick = {
+                            val shifted = JournalStats.shiftMonth(yearMonth.first, yearMonth.second, -1)
+                            yearMonth = shifted
+                        },
+                        modifier = Modifier.spatialHitTarget(),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = CloudbreathTokens.GlassControl,
+                            contentColor = CloudbreathTokens.TextPrimary,
+                        ),
+                        shape = RoundedCornerShape(CloudbreathTokens.RadiusControl),
+                    ) {
+                        Icon(
+                            imageVector = PicoIcons.Outlined.ArrowLeft,
+                            contentDescription = copy.monthPrev,
+                            tint = LocalContentColor.current,
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
+                    Text(
+                        text = copy.monthTitle(yearMonth.first, yearMonth.second),
+                        fontSize = CloudbreathTokens.scaled(CloudbreathTokens.MonthTitleSize, ts),
+                        fontWeight = CloudbreathTokens.StrongWeight,
+                        color = CloudbreathTokens.TextPrimary,
+                    )
+                    IconButton(
+                        onClick = {
+                            if (canGoNext) {
+                                val shifted = JournalStats.shiftMonth(yearMonth.first, yearMonth.second, 1)
+                                yearMonth = JournalStats.clampToCurrentMonth(
+                                    shifted.first, shifted.second, nowMs, calendar,
+                                )
+                            }
+                        },
+                        enabled = canGoNext,
+                        modifier = Modifier.spatialHitTarget(),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = CloudbreathTokens.GlassControl,
+                            contentColor = CloudbreathTokens.TextPrimary,
+                        ),
+                        shape = RoundedCornerShape(CloudbreathTokens.RadiusControl),
+                    ) {
+                        Icon(
+                            imageVector = PicoIcons.Outlined.ArrowRight,
+                            contentDescription = copy.monthNext,
+                            tint = LocalContentColor.current,
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
+                }
+
+                // Monday-first weekday header, same 7-column anchors as the grid.
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    copy.weekdayHeaders.forEach { header ->
+                        Text(
+                            text = header,
+                            modifier = Modifier.weight(1f),
+                            fontSize = CloudbreathTokens.scaled(CloudbreathTokens.MetaSize, ts),
+                            fontWeight = CloudbreathTokens.StrongWeight,
+                            color = CloudbreathTokens.TextMuted,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        )
+                    }
+                }
+
+                month.weeks.forEach { week ->
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        week.forEach { cell ->
+                            CalendarCell(
+                                cell = cell,
+                                copy = copy,
+                                textScale = ts,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 4. Recent records (bounded LazyColumn) ---------------------------
+            Text(
+                text = copy.recentTitle,
+                fontSize = CloudbreathTokens.scaled(CloudbreathTokens.TitleSize, ts),
+                fontWeight = CloudbreathTokens.StrongWeight,
+                color = CloudbreathTokens.TextPrimary,
+            )
+            if (recent.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 160.dp)
+                        .cloudGlassSurface(
+                            shape = RoundedCornerShape(CloudbreathTokens.RadiusPanel),
+                            fill = CloudbreathTokens.GlassCard,
+                            opaque = opaque,
+                        )
+                        .padding(CloudbreathTokens.CardPadding),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = copy.recentEmpty,
+                        fontSize = CloudbreathTokens.scaled(CloudbreathTokens.BodySize, ts),
+                        fontWeight = CloudbreathTokens.BodyWeight,
+                        color = CloudbreathTokens.TextMuted,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(240.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    items(recent, key = { it.id }) { record ->
+                        RecentRecordRow(record = record, copy = copy, textScale = ts, opaque = opaque)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MetricTile(
+    value: Int,
+    label: String,
+    textScale: Float,
+    opaque: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .cloudGlassSurface(
+                shape = RoundedCornerShape(CloudbreathTokens.RadiusPanel),
+                fill = CloudbreathTokens.GlassCard,
+                opaque = opaque,
+            )
+            .padding(vertical = 14.dp, horizontal = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(
+            text = value.toString(),
+            fontSize = CloudbreathTokens.scaled(CloudbreathTokens.MetricNumberSize, textScale),
+            fontWeight = CloudbreathTokens.StrongWeight,
+            color = CloudbreathTokens.AccentInk,
+        )
+        Text(
+            text = label,
+            fontSize = CloudbreathTokens.scaled(CloudbreathTokens.MetaSize, textScale),
+            fontWeight = CloudbreathTokens.BodyWeight,
+            color = CloudbreathTokens.TextMuted,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            maxLines = 2,
+        )
+    }
+}
+
+@Composable
+private fun CalendarCell(
+    cell: MonthCell,
+    copy: CloudbreathCopy,
+    textScale: Float,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(CloudbreathTokens.RadiusCell)
+    Box(
+        modifier = modifier
+            .height(60.dp)
+            .padding(2.dp)
+            .semantics {
+                contentDescription = copy.calendarCellDescription(
+                    cell.dayOfMonth,
+                    cell.minutes,
+                    cell.checked,
+                )
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    color = if (cell.inMonth) CloudbreathTokens.calendarTierFill(cell.tier) else ColorTransparent,
+                    shape = shape,
+                )
+                .then(
+                    if (cell.isToday) {
+                        Modifier.border(width = 1.5.dp, brush = CloudbreathTokens.TodayRing, shape = shape)
+                    } else {
+                        Modifier
+                    },
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text(
+                    text = cell.dayOfMonth.toString(),
+                    fontSize = CloudbreathTokens.scaled(CloudbreathTokens.CalendarDaySize, textScale),
+                    fontWeight = if (cell.isToday) CloudbreathTokens.StrongWeight else CloudbreathTokens.BodyWeight,
+                    color = when {
+                        !cell.inMonth -> CloudbreathTokens.TextMuted.copy(alpha = 0.35f)
+                        cell.tier >= 3 -> CloudbreathTokens.TextOnAccent
+                        else -> CloudbreathTokens.TextPrimary
+                    },
+                )
+                if (cell.checked) {
+                    Icon(
+                        imageVector = PicoIcons.Outlined.Check,
+                        contentDescription = null,
+                        tint = CloudbreathTokens.calendarCheckTint(cell.tier),
+                        modifier = Modifier.size(14.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecentRecordRow(
+    record: CheckIn,
+    copy: CloudbreathCopy,
+    textScale: Float,
+    opaque: Boolean,
+) {
+    val modeName = copy.modeName[BreathMode.fromId(record.mode)] ?: record.mode
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 64.dp)
+            .cloudGlassSurface(
+                shape = RoundedCornerShape(CloudbreathTokens.RadiusControl),
+                fill = CloudbreathTokens.GlassCard,
+                opaque = opaque,
+            )
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = copy.recordDate(record.date),
+                fontSize = CloudbreathTokens.scaled(CloudbreathTokens.BodySize, textScale),
+                fontWeight = CloudbreathTokens.StrongWeight,
+                color = CloudbreathTokens.TextPrimary,
+            )
+            Text(
+                text = "$modeName · ${copy.minutesOption(record.plannedMinutes)}",
+                fontSize = CloudbreathTokens.scaled(CloudbreathTokens.MetaSize, textScale),
+                fontWeight = CloudbreathTokens.BodyWeight,
+                color = CloudbreathTokens.TextMuted,
+            )
+        }
+        RecordTag(completed = record.completed, label = if (record.completed) copy.recordCompletedTag else copy.recordEarlyTag)
+    }
+}
+
+@Composable
+private fun RecordTag(completed: Boolean, label: String) {
+    val shape = RoundedCornerShape(CloudbreathTokens.RadiusPill)
+    Row(
+        modifier = Modifier
+            .background(
+                color = if (completed) CloudbreathTokens.OkSurface else CloudbreathTokens.AccentSoft,
+                shape = shape,
+            )
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        if (completed) {
+            Icon(
+                imageVector = PicoIcons.Outlined.Check,
+                contentDescription = null,
+                tint = CloudbreathTokens.OkInk,
+                modifier = Modifier.size(16.dp),
+            )
+        }
+        Text(
+            text = label,
+            fontSize = CloudbreathTokens.scaled(CloudbreathTokens.MetaSize, 1f),
+            fontWeight = CloudbreathTokens.StrongWeight,
+            color = if (completed) CloudbreathTokens.OkInk else CloudbreathTokens.AccentInk,
+            maxLines = 1,
+        )
+    }
+}
+
+/** Local transparent alias to keep the cell fill expression readable. */
+private val ColorTransparent: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color.Transparent
