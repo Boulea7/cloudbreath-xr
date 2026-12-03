@@ -103,8 +103,11 @@ app/src/main/kotlin/io/github/boulea7/cloudbreath/
   ui/          BreathStageScreen / JournalWindow / SettingsSubwindow /
                CloudCanvas（原创云）/ CloudIcons（原创矢量）/ CloudControls / Overlays
 app/src/main/assets/audio/  5 个 CC0 OGG（见 ASSET_CREDITS.md）
-app/src/test/.../core/      81 个 JVM 单测（相位常量/周期、暂停不计、streak、分钟聚合、
-                             日历档位、JSON 原子写与恢复、设置归一化等）
+app/src/test/.../            98 个测试（app/build/test-results XML 实测 0 失败/错误/跳过）：
+                             93 个 core/state 纯 JVM 单测（core 9 类 84 个 + state 2 类 9 个；
+                             相位常量/周期、暂停不计、streak、分钟聚合、日历档位、
+                             JSON 原子写与恢复、设置归一化、完成竞态与写队列等），
+                             另 5 个 screenshot Roborazzi/Robolectric 真实 Compose 渲染测试
 ```
 
 ## 构建与验证（本机）

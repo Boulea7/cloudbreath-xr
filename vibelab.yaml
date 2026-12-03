@@ -50,7 +50,7 @@ app:
 version:
   name: "0.1.0"                   # 1-50 字符，用户可见的版本名
   notes: |
-    云息 Cloudbreath 首个参赛实现：主窗口呼吸舞台（原创 Canvas 柔白云团、4-7-8 / 方块 / 共振三种精确节律、相位文字与倒计时、3/5/10 分钟计时、暂停/继续/结束确认、完成面板与自动打卡）；独立 cloudbreath_journal 第二窗口（月历强度格、对勾与今天标记、连续天数/累计分钟/次数/本月天数、最近记录、空状态），与主窗口共享单例状态实时同步；设置 Subwindow（中英切换、减少透明度、三档字号、减少动效、触觉、提示音、三通道 CC0 音景混音与音量、清空数据、关于）；Android 13+ 返回优先级与 Space/1/2/3/C/S/Esc 键盘等价路径；81 个核心 JVM 单测全绿，spatial-lint strict 0 问题。
+    云息 Cloudbreath 首个参赛实现：主窗口呼吸舞台（原创 Canvas 柔白云团、4-7-8 / 方块 / 共振三种精确节律、相位文字与倒计时、3/5/10 分钟计时、暂停/继续/结束确认、完成面板与自动打卡）；独立 cloudbreath_journal 第二窗口（月历强度格、对勾与今天标记、连续天数/累计分钟/次数/本月天数、最近记录、空状态），与主窗口共享单例状态实时同步；设置 Subwindow（中英切换、减少透明度、三档字号、减少动效、触觉、提示音、三通道 CC0 音景混音与音量、清空数据、关于）；Android 13+ 返回优先级与 Space/1/2/3/C/S/Esc 键盘等价路径；98 个测试全绿（app/build/test-results XML 实测 0 失败/错误/跳过：93 个 core/state 纯 JVM 单测 + 5 个 Roborazzi 截图测试），spatial-lint strict 0 问题。
   # contact_email: you@example.com   # 可选，合法邮箱，UTF-8 <=155 字节
   # review_notes: "Test path: launch -> 注视云捏合开始 3 分钟会话 -> 完成面板打开打卡日历 -> 日历格与连续天数即时刷新"  # 可选，<=1000 字符
 
