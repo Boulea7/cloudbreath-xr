@@ -160,19 +160,30 @@ object CloudbreathTokens {
     val ProgressTrack: Color = Color(0x264A63E8)
 
     // ------------------------------------------------------------------
-    // 7. Calendar intensity tiers (cloud-blue alpha, five bands SPEC 6.2)
+    // 7. Calendar intensity tiers (opaque milk->cloud-blue ramp, five bands SPEC 6.2)
     // ------------------------------------------------------------------
+    //
+    // The fills are PRE-BLENDED over the opaque milk card base (#FFFDF8) so the
+    // cell background is an opaque color in both glass and Reduce-transparency
+    // modes (the old translucent 0x66/0x99 accent fills composited to ~#B6BFF1
+    // / ~#92A0EE over the opaque card, where white numerals failed WCAG AA at
+    // ~1.8-2.5:1). The ramp stops match the old alpha bands (15/25/40/60% accent
+    // over milk). Dark warm ink (#23201A) stays >= 6.6:1 on the strongest stop
+    // (#92A1EE), so day numbers and check marks use TextPrimary on every tier.
     fun calendarTierFill(tier: Int): Color = when (tier.coerceIn(0, 4)) {
         0 -> Color.Transparent
-        1 -> Color(0x264A63E8) // 1-4 counted minutes
-        2 -> Color(0x404A63E8) // 5-9
-        3 -> Color(0x664A63E8) // 10-19
-        else -> Color(0x994A63E8) // >= 20
+        1 -> Color(0xFFE4E6F6) // 1-4 counted minutes  (~15% accent over milk)
+        2 -> Color(0xFFD2D6F4) // 5-9                    (~25%)
+        3 -> Color(0xFFB7BFF2) // 10-19                  (~40%)
+        else -> Color(0xFF92A1EE) // >= 20               (~60%)
     }
 
-    /** Check mark tint per tier: deep blue on light fills, white on strong. */
-    fun calendarCheckTint(tier: Int): Color =
-        if (tier >= 3) Color.White else AccentInk
+    /**
+     * Check mark tint per tier. All filled tiers are opaque light-to-mid blue
+     * with dark ink contrast >= 6:1; white is reserved for a full AccentSurface
+     * fill (not used by this ramp).
+     */
+    fun calendarCheckTint(tier: Int): Color = TextPrimary
 
     // ------------------------------------------------------------------
     // 8. Original cloud palette (Compose Canvas stage)

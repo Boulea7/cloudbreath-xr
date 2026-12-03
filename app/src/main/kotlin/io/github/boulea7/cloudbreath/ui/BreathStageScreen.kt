@@ -33,6 +33,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
@@ -65,6 +66,7 @@ import com.pico.spatial.ui.platform.ViewPoint
 import com.pico.spatial.ui.platform.containers.LocalSpatialNavigator
 import io.github.boulea7.cloudbreath.core.BreathMode
 import io.github.boulea7.cloudbreath.core.BreathPatterns
+import io.github.boulea7.cloudbreath.core.CloudbreathSettings
 import io.github.boulea7.cloudbreath.core.CloudbreathTime
 import io.github.boulea7.cloudbreath.core.JournalStore
 import io.github.boulea7.cloudbreath.core.Phase
@@ -79,6 +81,7 @@ import io.github.boulea7.cloudbreath.state.CloudbreathController
 import io.github.boulea7.cloudbreath.tokens.CloudbreathTokens
 import io.github.boulea7.cloudbreath.tokens.cloudGlassSurface
 import io.github.boulea7.cloudbreath.tokens.spatialHitTarget
+import kotlin.math.roundToInt
 
 /**
  * The main window single-screen breathing stage (SPEC §5.1): top brand/action
@@ -89,7 +92,8 @@ import io.github.boulea7.cloudbreath.tokens.spatialHitTarget
  *
  * All three input channels converge here: gaze+pinch on the cloud / controls,
  * controller ray + trigger (PICO controls), and the keyboard handler
- * (Space/Enter toggle, 1/2/3 modes, C journal, S settings, Esc back).
+ * (Space toggles only when no focused control consumes it; Enter activates the
+ * focused PICO control itself; 1/2/3 modes, C journal, S settings, Esc back).
  */
 @Composable
 fun BreathStageScreen(controller: CloudbreathController) {
@@ -168,16 +172,19 @@ fun BreathStageScreen(controller: CloudbreathController) {
     Box(
         modifier = Modifier
             .fillMaxSize()
+            // Capture-phase shortcuts. Enter is deliberately NOT handled here:
+            // the preview chain runs before the focused control, so intercepting
+            // Enter would swallow the focused PICO Button/Chip/Switch's own
+            // clickable activation (Tab + Enter must drive mode/duration/sound).
+            // Mirrors the team-verified wordspace StudyScreen key chain.
             .onPreviewKeyEvent { event ->
                 val native = event.nativeKeyEvent
                 if (native.action != AndroidKeyEvent.ACTION_DOWN) return@onPreviewKeyEvent false
+                // Ignore auto-repeat: a held key must not toggle the session or
+                // repeatedly open windows / walk the back chain.
+                if (native.repeatCount != 0) return@onPreviewKeyEvent false
                 when (native.keyCode) {
-                    AndroidKeyEvent.KEYCODE_SPACE, AndroidKeyEvent.KEYCODE_ENTER -> {
-                        if (overlaysOpen) false else {
-                            toggleSession()
-                            true
-                        }
-                    }
+                    AndroidKeyEvent.KEYCODE_ENTER -> false
                     AndroidKeyEvent.KEYCODE_1 -> {
                         if (!overlaysOpen && status == SessionStatus.READY) {
                             controller.selectMode(BreathMode.FOUR_SEVEN_EIGHT)
@@ -200,19 +207,37 @@ fun BreathStageScreen(controller: CloudbreathController) {
                         true
                     }
                     AndroidKeyEvent.KEYCODE_C -> {
-                        openJournal()
+                        // Modal confirm / completion surfaces own the chain; C is
+                        // only a root shortcut when no overlay is open.
+                        if (!overlaysOpen) openJournal()
                         true
                     }
                     AndroidKeyEvent.KEYCODE_S -> {
-                        openSettings()
+                        if (!overlaysOpen) openSettings()
                         true
                     }
                     AndroidKeyEvent.KEYCODE_ESCAPE -> {
+                        // Esc always goes through the controller's priority chain
+                        // (clear confirm -> end confirm -> settings -> session ->
+                        // completion -> journal -> activity close).
                         controller.handleBackNavigation()
                         true
                     }
                     else -> false
                 }
+            }
+            // Space lives in the bubble phase: the focused cloud/CTA Button,
+            // mode card, chip or Switch consumes Space to activate itself first;
+            // only when no focused control handles it does the root toggle the
+            // session globally. Repeat and overlay cases are guarded here too.
+            .onKeyEvent { event ->
+                val native = event.nativeKeyEvent
+                if (native.action != AndroidKeyEvent.ACTION_DOWN) return@onKeyEvent false
+                if (native.repeatCount != 0) return@onKeyEvent false
+                if (native.keyCode != AndroidKeyEvent.KEYCODE_SPACE) return@onKeyEvent false
+                if (overlaysOpen) return@onKeyEvent false
+                toggleSession()
+                true
             },
     ) {
         Column(
@@ -224,7 +249,9 @@ fun BreathStageScreen(controller: CloudbreathController) {
                     fill = CloudbreathTokens.GlassWindow,
                     opaque = opaque,
                 )
-                .padding(CloudbreathTokens.WindowPadding),
+                // Slightly tighter inner padding than the 24dp outer frame margin
+                // so the 1120x680 first screen keeps the config essentials visible.
+                .padding(CloudbreathTokens.PanelPadding),
             verticalArrangement = Arrangement.spacedBy(CloudbreathTokens.GapMin),
         ) {
             TopBar(
@@ -261,7 +288,7 @@ fun BreathStageScreen(controller: CloudbreathController) {
                     locked = status == SessionStatus.RUNNING || status == SessionStatus.PAUSED,
                     onConfigCommit = ::commitFeedback,
                     modifier = Modifier
-                        .width(400.dp)
+                        .width(440.dp)
                         .fillMaxHeight(),
                 )
 
@@ -517,6 +544,7 @@ private fun RecoveryBanner(
         JournalStore.RECOVERY_RESTORED -> copy.recoveryRestored
         JournalStore.RECOVERY_RESET -> copy.recoveryReset
         CloudbreathController.RECOVERY_UNKNOWN_KEY -> copy.recoveryUnknownVersion
+        CloudbreathController.RECOVERY_WRITE_FAILED_KEY -> copy.recoveryWriteFailed
         else -> null
     } ?: return
     Row(
@@ -561,6 +589,9 @@ private fun RecoveryBanner(
     }
 }
 
+/** Compact main-panel soundscape quick pick (SPEC §5.1 wireframe: 无/雨/鸟鸣/风). */
+private enum class SoundQuickChoice { NONE, RAIN, BIRDS, WIND }
+
 @Composable
 private fun ConfigPanel(
     controller: CloudbreathController,
@@ -579,136 +610,236 @@ private fun ConfigPanel(
                 fill = CloudbreathTokens.GlassCard,
                 opaque = opaque,
             )
-            .padding(CloudbreathTokens.CardPadding),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(CloudbreathTokens.GapMin),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(CloudbreathTokens.GapMin),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            CloudSectionLabel(copy.sectionRhythm, textScale)
-            BreathMode.entries.forEach { mode ->
-                ModeCard(
-                    mode = mode,
-                    copy = copy,
-                    selected = settings.lastMode == mode,
-                    enabled = !locked,
-                    textScale = textScale,
-                    opaque = opaque,
-                    onClick = {
-                        controller.selectMode(mode)
-                        onConfigCommit()
-                    },
-                )
-            }
-
-            CloudSectionLabel(copy.sectionDuration, textScale)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(CloudbreathTokens.GapMin),
-            ) {
-                BreathPatterns.DURATION_OPTIONS_MINUTES.forEach { minutes ->
-                    CloudChoiceChip(
-                        label = copy.minutesOption(minutes),
-                        selected = settings.lastDurationMinutes == minutes,
+            // Rhythm: label + three 60dp cards in one tight group.
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                CloudSectionLabel(copy.sectionRhythm, textScale)
+                BreathMode.entries.forEach { mode ->
+                    ModeCard(
+                        mode = mode,
+                        copy = copy,
+                        selected = settings.lastMode == mode,
                         enabled = !locked,
                         textScale = textScale,
                         opaque = opaque,
                         onClick = {
-                            controller.selectDurationMinutes(minutes)
+                            controller.selectMode(mode)
                             onConfigCommit()
                         },
-                        modifier = Modifier.weight(1f),
-                        compact = true,
                     )
                 }
             }
-            if (locked) {
-                Text(
-                    text = copy.configLockedHint,
-                    fontSize = CloudbreathTokens.scaled(CloudbreathTokens.MetaSize, textScale),
-                    fontWeight = CloudbreathTokens.BodyWeight,
-                    color = CloudbreathTokens.TextMuted,
-                )
+
+            // Duration: 3/5/10 segmented row.
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                CloudSectionLabel(copy.sectionDuration, textScale)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(CloudbreathTokens.GapMin),
+                ) {
+                    BreathPatterns.DURATION_OPTIONS_MINUTES.forEach { minutes ->
+                        CloudChoiceChip(
+                            label = copy.minutesOption(minutes),
+                            selected = settings.lastDurationMinutes == minutes,
+                            enabled = !locked,
+                            textScale = textScale,
+                            opaque = opaque,
+                            onClick = {
+                                controller.selectDurationMinutes(minutes)
+                                onConfigCommit()
+                            },
+                            modifier = Modifier.weight(1f),
+                            compact = true,
+                        )
+                    }
+                }
+                if (locked) {
+                    Text(
+                        text = copy.configLockedHint,
+                        fontSize = CloudbreathTokens.scaled(CloudbreathTokens.MetaSize, textScale),
+                        fontWeight = CloudbreathTokens.BodyWeight,
+                        color = CloudbreathTokens.TextMuted,
+                    )
+                }
             }
 
-            CloudDivider()
+            // Soundscape: compact 无/雨/鸟鸣/风 segments + one volume slider for
+            // the selected channel. The full three-channel independent mix with
+            // per-channel toggles/volumes lives in the Settings Subwindow
+            // (SPEC §5.1 / §5.2); the default state is Rain on at 40%, so the
+            // rain segment + its volume are above the first-screen fold at
+            // 1120x680 / textScale=1. A section label (not a divider) separates
+            // this block to keep the first-screen density budget.
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                CloudSectionLabel(copy.sectionSoundscape, textScale)
+                SoundscapeSegmentedRow(
+                    settings = settings,
+                    copy = copy,
+                    textScale = textScale,
+                    opaque = opaque,
+                    onSelect = { choice ->
+                        controller.updateSettings { current ->
+                            when (choice) {
+                                SoundQuickChoice.NONE -> current.copy(
+                                    rain = current.rain.copy(enabled = false),
+                                    birds = current.birds.copy(enabled = false),
+                                    wind = current.wind.copy(enabled = false),
+                                )
+                                SoundQuickChoice.RAIN -> current.copy(
+                                    rain = current.rain.copy(enabled = true),
+                                    birds = current.birds.copy(enabled = false),
+                                    wind = current.wind.copy(enabled = false),
+                                )
+                                SoundQuickChoice.BIRDS -> current.copy(
+                                    rain = current.rain.copy(enabled = false),
+                                    birds = current.birds.copy(enabled = true),
+                                    wind = current.wind.copy(enabled = false),
+                                )
+                                SoundQuickChoice.WIND -> current.copy(
+                                    rain = current.rain.copy(enabled = false),
+                                    birds = current.birds.copy(enabled = false),
+                                    wind = current.wind.copy(enabled = true),
+                                )
+                            }
+                        }
+                        onConfigCommit()
+                    },
+                )
 
-            CloudSectionLabel(copy.sectionSoundscape, textScale)
-            CloudToggleRow(
-                label = copy.channelRain,
-                checked = settings.rain.enabled,
-                onCheckedChange = { value ->
-                    controller.updateSettings { it.copy(rain = it.rain.copy(enabled = value)) }
-                },
-                textScale = textScale,
-            )
-            CloudVolumeRow(
-                label = "",
-                value = settings.rain.volume,
-                onValueChange = { value ->
-                    controller.updateSettings { it.copy(rain = it.rain.copy(volume = value)) }
-                },
-                textScale = textScale,
-                enabled = settings.rain.enabled,
-                icon = CloudbreathIcons.Rain,
-            )
-            CloudToggleRow(
-                label = copy.channelBirds,
-                checked = settings.birds.enabled,
-                onCheckedChange = { value ->
-                    controller.updateSettings { it.copy(birds = it.birds.copy(enabled = value)) }
-                },
-                textScale = textScale,
-            )
-            CloudVolumeRow(
-                label = "",
-                value = settings.birds.volume,
-                onValueChange = { value ->
-                    controller.updateSettings { it.copy(birds = it.birds.copy(volume = value)) }
-                },
-                textScale = textScale,
-                enabled = settings.birds.enabled,
-                icon = CloudbreathIcons.Birds,
-            )
-            CloudToggleRow(
-                label = copy.channelWind,
-                checked = settings.wind.enabled,
-                onCheckedChange = { value ->
-                    controller.updateSettings { it.copy(wind = it.wind.copy(enabled = value)) }
-                },
-                textScale = textScale,
-            )
-            CloudVolumeRow(
-                label = "",
-                value = settings.wind.volume,
-                onValueChange = { value ->
-                    controller.updateSettings { it.copy(wind = it.wind.copy(volume = value)) }
-                },
-                textScale = textScale,
-                enabled = settings.wind.enabled,
-                icon = CloudbreathIcons.Wind,
-            )
+                // In a multi-channel mix (configured from Settings) no segment is
+                // exclusively selected; the volume row then targets Rain, the
+                // default/first channel.
+                val volumeChoice = quickSoundSelection(settings) ?: SoundQuickChoice.RAIN
+                val channelName = when (volumeChoice) {
+                    SoundQuickChoice.RAIN -> copy.channelRain
+                    SoundQuickChoice.BIRDS -> copy.soundBirdsShort
+                    SoundQuickChoice.WIND -> copy.channelWind
+                    SoundQuickChoice.NONE -> copy.channelRain
+                }
+                val channelIcon = when (volumeChoice) {
+                    SoundQuickChoice.BIRDS -> CloudbreathIcons.Birds
+                    SoundQuickChoice.WIND -> CloudbreathIcons.Wind
+                    else -> CloudbreathIcons.Rain
+                }
+                val channel = when (volumeChoice) {
+                    SoundQuickChoice.BIRDS -> settings.birds
+                    SoundQuickChoice.WIND -> settings.wind
+                    else -> settings.rain
+                }
+                CompactVolumeRow(
+                    label = channelName,
+                    value = channel.volume,
+                    onValueChange = { value ->
+                        controller.updateSettings { current ->
+                            when (volumeChoice) {
+                                SoundQuickChoice.BIRDS ->
+                                    current.copy(birds = current.birds.copy(volume = value))
+                                SoundQuickChoice.WIND ->
+                                    current.copy(wind = current.wind.copy(volume = value))
+                                else ->
+                                    current.copy(rain = current.rain.copy(volume = value))
+                            }
+                        }
+                    },
+                    textScale = textScale,
+                    enabled = volumeChoice != SoundQuickChoice.NONE && channel.enabled,
+                    icon = channelIcon,
+                    contentDescription = copy.channelVolume(
+                        channelName,
+                        (channel.volume.coerceIn(0f, 1f) * 100).roundToInt(),
+                    ),
+                )
 
-            CloudToggleRow(
-                label = copy.cueLabel,
-                checked = settings.cueSoundEnabled,
-                onCheckedChange = { value ->
-                    controller.updateSettings { it.copy(cueSoundEnabled = value) }
-                },
+                CloudToggleRow(
+                    label = copy.cueLabel,
+                    checked = settings.cueSoundEnabled,
+                    onCheckedChange = { value ->
+                        controller.updateSettings { it.copy(cueSoundEnabled = value) }
+                    },
+                    textScale = textScale,
+                )
+                CloudVolumeRow(
+                    label = copy.cueVolumeLabel,
+                    value = settings.cueVolume,
+                    onValueChange = { value ->
+                        controller.updateSettings { it.copy(cueVolume = value) }
+                    },
+                    textScale = textScale,
+                    enabled = settings.cueSoundEnabled,
+                    icon = PicoIcons.Filled.VolumeLoud,
+                    contentDescription = copy.cueVolumeLabel,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Maps the persisted independent channel flags to the mutually-exclusive quick
+ * segment selection: exactly one channel on -> that channel; all off -> [SoundQuickChoice.NONE];
+ * a multi-channel mix -> null (no segment highlighted; mixing is managed in Settings).
+ */
+private fun quickSoundSelection(settings: CloudbreathSettings): SoundQuickChoice? = when {
+    settings.rain.enabled && !settings.birds.enabled && !settings.wind.enabled -> SoundQuickChoice.RAIN
+    settings.birds.enabled && !settings.rain.enabled && !settings.wind.enabled -> SoundQuickChoice.BIRDS
+    settings.wind.enabled && !settings.rain.enabled && !settings.birds.enabled -> SoundQuickChoice.WIND
+    !settings.rain.enabled && !settings.birds.enabled && !settings.wind.enabled -> SoundQuickChoice.NONE
+    else -> null
+}
+
+@Composable
+private fun SoundscapeSegmentedRow(
+    settings: CloudbreathSettings,
+    copy: CloudbreathCopy,
+    textScale: Float,
+    opaque: Boolean,
+    onSelect: (SoundQuickChoice) -> Unit,
+) {
+    val selection = quickSoundSelection(settings)
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        SoundQuickChoice.entries.forEach { choice ->
+            val label: String
+            val icon: ImageVector?
+            when (choice) {
+                SoundQuickChoice.NONE -> {
+                    label = copy.soundNone
+                    icon = null
+                }
+                SoundQuickChoice.RAIN -> {
+                    label = copy.channelRain
+                    icon = CloudbreathIcons.Rain
+                }
+                SoundQuickChoice.BIRDS -> {
+                    label = copy.soundBirdsShort
+                    icon = CloudbreathIcons.Birds
+                }
+                SoundQuickChoice.WIND -> {
+                    label = copy.channelWind
+                    icon = CloudbreathIcons.Wind
+                }
+            }
+            CloudChoiceChip(
+                label = label,
+                selected = selection == choice,
+                enabled = true,
                 textScale = textScale,
-            )
-            CloudVolumeRow(
-                label = copy.cueVolumeLabel,
-                value = settings.cueVolume,
-                onValueChange = { value ->
-                    controller.updateSettings { it.copy(cueVolume = value) }
-                },
-                textScale = textScale,
-                enabled = settings.cueSoundEnabled,
-                icon = PicoIcons.Filled.VolumeLoud,
+                opaque = opaque,
+                onClick = { onSelect(choice) },
+                modifier = Modifier.weight(1f),
+                compact = true,
+                leadingIcon = icon,
+                contentDescription = label,
             )
         }
     }
@@ -742,14 +873,17 @@ private fun ModeCard(
                 this.selected = selected
             }
             .alpha(if (enabled) 1f else 0.55f)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Column(modifier = Modifier.weight(1f)) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
                 Text(
                     text = copy.modeName[mode].orEmpty(),
                     fontSize = CloudbreathTokens.scaled(CloudbreathTokens.BodySize, textScale),

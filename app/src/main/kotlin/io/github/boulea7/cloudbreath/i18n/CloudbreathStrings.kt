@@ -2,6 +2,7 @@ package io.github.boulea7.cloudbreath.i18n
 
 import io.github.boulea7.cloudbreath.core.AppLocale
 import io.github.boulea7.cloudbreath.core.BreathMode
+import io.github.boulea7.cloudbreath.core.JournalStats
 
 /**
  * All user-facing copy for Cloudbreath in one bilingual data class (same pattern
@@ -34,6 +35,9 @@ data class CloudbreathCopy(
     val channelRain: String,
     val channelBirds: String,
     val channelWind: String,
+    /** Short labels for the compact 无/雨/鸟鸣/风 segmented picker in the main panel. */
+    val soundNone: String,
+    val soundBirdsShort: String,
     val channelVolume: (String, Int) -> String,
     val cueLabel: String,
     val cueVolumeLabel: String,
@@ -116,6 +120,7 @@ data class CloudbreathCopy(
     val recoveryRestored: String,
     val recoveryReset: String,
     val recoveryUnknownVersion: String,
+    val recoveryWriteFailed: String,
     val noticeDismiss: String,
 )
 
@@ -149,6 +154,8 @@ object CloudbreathStrings {
         channelRain = "雨",
         channelBirds = "森林鸟鸣",
         channelWind = "风",
+        soundNone = "无",
+        soundBirdsShort = "鸟鸣",
         channelVolume = { name, percent -> "${name}音量 $percent%" },
         cueLabel = "相位提示音（轻柔钟声）",
         cueVolumeLabel = "提示音音量",
@@ -209,8 +216,9 @@ object CloudbreathStrings {
         recordCompletedTag = "自然完成",
         recordEarlyTag = "提前结束",
         recordDate = { key ->
-            val parts = key.split("-")
-            if (parts.size == 3) "${parts[1].toInt()}月${parts[2].toInt()}日" else key
+            // Safe parse: a semantically bad day key is shown verbatim instead
+            // of crashing the recent-records row during composition.
+            JournalStats.parseDayKey(key)?.let { "${it.monthValue}月${it.dayOfMonth}日" } ?: key
         },
         settingsTitle = "设置",
         settingsClose = "关闭",
@@ -237,6 +245,7 @@ object CloudbreathStrings {
         recoveryRestored = "打卡主文件不可读，已从备份恢复",
         recoveryReset = "打卡数据文件损坏，已隔离并以空记录启动",
         recoveryUnknownVersion = "打卡数据来自更新版本，当前版本无法读取",
+        recoveryWriteFailed = "打卡写入磁盘失败，本次练习仍保留在内存中；请检查存储空间",
         noticeDismiss = "知道了",
     )
 
@@ -268,6 +277,8 @@ object CloudbreathStrings {
         channelRain = "Rain",
         channelBirds = "Forest birds",
         channelWind = "Wind",
+        soundNone = "Off",
+        soundBirdsShort = "Birds",
         channelVolume = { name, percent -> "$name volume $percent%" },
         cueLabel = "Phase cue tone (soft bell)",
         cueVolumeLabel = "Cue volume",
@@ -328,14 +339,10 @@ object CloudbreathStrings {
         recordCompletedTag = "Completed",
         recordEarlyTag = "Early end",
         recordDate = { key ->
-            val parts = key.split("-")
-            if (parts.size == 3) {
-                val month = parts[1].toInt()
-                val day = parts[2].toInt()
-                "${MONTH_ABBR_EN[month - 1]} $day"
-            } else {
-                key
-            }
+            // Safe parse: bad day keys render verbatim instead of crashing.
+            JournalStats.parseDayKey(key)?.let {
+                "${MONTH_ABBR_EN[it.monthValue - 1]} ${it.dayOfMonth}"
+            } ?: key
         },
         settingsTitle = "Settings",
         settingsClose = "Close",
@@ -362,6 +369,7 @@ object CloudbreathStrings {
         recoveryRestored = "The main journal file was unreadable; restored from backup",
         recoveryReset = "The journal file was corrupt; it was quarantined and a fresh journal started",
         recoveryUnknownVersion = "The journal uses a newer schema and cannot be read by this version",
+        recoveryWriteFailed = "Could not write the check-in to disk; this session is kept in memory. Check storage.",
         noticeDismiss = "Dismiss",
     )
 

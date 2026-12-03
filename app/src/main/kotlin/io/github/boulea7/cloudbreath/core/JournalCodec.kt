@@ -53,16 +53,23 @@ object JournalCodec {
 
     /**
      * Strict on identity/timing fields (missing required fields throws so the
-     * caller skips the record), lenient on the rest with SPEC defaults.
+     * caller skips the record), lenient on the rest with SPEC defaults. The
+     * `date` day key must be a parseable ISO `yyyy-MM-dd`; a semantically bad
+     * date (`2026/12/04`, `2026-13-40`) makes the entry skip so stats and the
+     * recent-list date formatter can never crash on recovered data.
      */
-    fun checkInFromJson(o: JSONObject): CheckIn = CheckIn(
-        id = o.getString("id"),
-        date = o.getString("date"),
-        mode = o.getString("mode"),
-        plannedMinutes = o.optInt("plannedMinutes", 0),
-        actualSeconds = o.optInt("actualSeconds", 0),
-        completed = o.optBoolean("completed", false),
-        startedAtEpochMs = o.optLong("startedAtEpochMs", 0L),
-        endedAtEpochMs = o.getLong("endedAtEpochMs"),
-    )
+    fun checkInFromJson(o: JSONObject): CheckIn {
+        val date = o.getString("date")
+        require(JournalStats.parseDayKey(date) != null) { "invalid check-in date: $date" }
+        return CheckIn(
+            id = o.getString("id"),
+            date = date,
+            mode = o.getString("mode"),
+            plannedMinutes = o.optInt("plannedMinutes", 0),
+            actualSeconds = o.optInt("actualSeconds", 0),
+            completed = o.optBoolean("completed", false),
+            startedAtEpochMs = o.optLong("startedAtEpochMs", 0L),
+            endedAtEpochMs = o.getLong("endedAtEpochMs"),
+        )
+    }
 }

@@ -92,7 +92,10 @@ fun CloudVolumeRow(
     enabled: Boolean,
     modifier: Modifier = Modifier,
     icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    /** Accessible name for the slider, e.g. `copy.channelVolume(name, percent)`. */
+    contentDescription: String? = null,
 ) {
+    val percent = (value.coerceIn(0f, 1f) * 100).roundToInt()
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -115,7 +118,7 @@ fun CloudVolumeRow(
                 color = CloudbreathTokens.TextSecondary,
             )
             Text(
-                text = "${(value.coerceIn(0f, 1f) * 100).roundToInt()}%",
+                text = "$percent%",
                 fontSize = CloudbreathTokens.scaled(CloudbreathTokens.MetaSize, textScale),
                 fontWeight = CloudbreathTokens.StrongWeight,
                 color = CloudbreathTokens.TextMuted,
@@ -128,7 +131,71 @@ fun CloudVolumeRow(
             valueRange = 0f..1f,
             modifier = Modifier
                 .fillMaxWidth()
-                .spatialHitTarget(),
+                .spatialHitTarget()
+                .semantics {
+                    this.contentDescription = contentDescription ?: label
+                },
+        )
+    }
+}
+
+/**
+ * Compact single-row volume control for the main config panel's segmented
+ * soundscape picker: channel icon + short name + percentage share one 60dp-tall
+ * row with the slider, so the default rain channel's control fits the
+ * first-screen budget at 1120x680 / textScale=1. The slider itself carries
+ * [contentDescription] (typically `channelVolume(name, percent)`).
+ */
+@Composable
+fun CompactVolumeRow(
+    label: String,
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    textScale: Float,
+    enabled: Boolean,
+    contentDescription: String,
+    modifier: Modifier = Modifier,
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+) {
+    val percent = (value.coerceIn(0f, 1f) * 100).roundToInt()
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = CloudbreathTokens.HitMin),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (icon != null) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (enabled) CloudbreathTokens.AccentInk else CloudbreathTokens.TextMuted,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+        Text(
+            text = label,
+            fontSize = CloudbreathTokens.scaled(CloudbreathTokens.MetaSize, textScale),
+            fontWeight = CloudbreathTokens.StrongWeight,
+            color = if (enabled) CloudbreathTokens.TextPrimary else CloudbreathTokens.TextMuted,
+            maxLines = 1,
+        )
+        Slider(
+            value = value.coerceIn(0f, 1f),
+            onValueChange = onValueChange,
+            enabled = enabled,
+            valueRange = 0f..1f,
+            modifier = Modifier
+                .weight(1f)
+                .heightIn(min = CloudbreathTokens.HitMin)
+                .semantics { this.contentDescription = contentDescription },
+        )
+        Text(
+            text = "$percent%",
+            fontSize = CloudbreathTokens.scaled(CloudbreathTokens.MetaSize, textScale),
+            fontWeight = CloudbreathTokens.StrongWeight,
+            color = CloudbreathTokens.TextMuted,
+            maxLines = 1,
         )
     }
 }

@@ -13,6 +13,7 @@ import io.github.boulea7.cloudbreath.core.BreathFrame
 import io.github.boulea7.cloudbreath.core.BreathMode
 import io.github.boulea7.cloudbreath.core.BreathSession
 import io.github.boulea7.cloudbreath.core.CheckIn
+import io.github.boulea7.cloudbreath.core.Clock
 import io.github.boulea7.cloudbreath.core.CloudbreathCalendar
 import io.github.boulea7.cloudbreath.core.CloudbreathSettings
 import io.github.boulea7.cloudbreath.core.JournalRepository
@@ -23,7 +24,6 @@ import io.github.boulea7.cloudbreath.core.SessionStatus
 import io.github.boulea7.cloudbreath.core.SystemClock
 import io.github.boulea7.cloudbreath.platform.SettingsPrefs
 import java.io.File
-import java.util.concurrent.Executors
 
 /** Immutable journal snapshot consumed by both the main and journal windows. */
 data class JournalView(
@@ -49,7 +49,8 @@ data class CompletionInfo(
  * It owns:
  *  - the persisted [CloudbreathSettings] (SharedPreferences, applied live);
  *  - the [JournalRepository] + atomic [JournalStore] under
- *    `filesDir/cloudbreath/journal.json`;
+ *    `filesDir/cloudbreath/journal.json`, with all disk writes serialized on
+ *    [JournalWriteQueue] (single IO thread, 300 ms coalescing, onStop flush);
  *  - the [BreathSession] state machine and the per-frame [BreathFrame] the
  *    cloud is a pure function of;
  *  - the [AmbientMixer] (application context only);
@@ -57,8 +58,23 @@ data class CompletionInfo(
  *
  * Compose state holders are updated from the frame loop / click handlers; the
  * journal window only reads [journalView] and never writes data itself.
+ *
+ * All terminal session transitions converge on [onNaturalCompletion] /
+ * [commitCheckIn]: a pause/end flush that crosses the planned duration settles
+ * COMPLETED inside [BreathSession.pause] exactly like the frame tick, so the
+ * check-in, completion panel and haptic/audio feedback can never be skipped by
+ * the ~one-frame boundary race.
  */
-class CloudbreathController {
+class CloudbreathController(
+    /** Test seam: deterministic clock for boundary-race tests (production = system). */
+    private val injectedClock: Clock? = null,
+    /** Test seam: inject an in-memory / temp-file repository without Android Context. */
+    private val testRepository: JournalRepository? = null,
+    /** Test seam: inject a deterministic write queue; production builds its own. */
+    private val testWriteQueue: JournalWriteQueue? = null,
+    /** Test seam: run main-thread posts synchronously; production uses the main Handler. */
+    private val testMainPoster: ((Runnable) -> Unit)? = null,
+) {
 
     // ---- Settings (Compose-observable) ------------------------------------
     var settings by mutableStateOf(CloudbreathSettings())
@@ -92,7 +108,7 @@ class CloudbreathController {
     var journalOpen by mutableStateOf(false)
         private set
 
-    /** Recovery / error notice key (`journal_data_restored` / … / unknown). */
+    /** Recovery / error notice key (`journal_data_restored` / … / write failure). */
     var recoveryNoticeKey by mutableStateOf<String?>(null)
         private set
 
@@ -102,12 +118,28 @@ class CloudbreathController {
     // ---- Android infrastructure (attached once from SpatialApplication) ----
     private var appContext: Context? = null
     private var prefs: SharedPreferences? = null
-    private var repository: JournalRepository? = null
+    private var repository: JournalRepository? = testRepository
     private var mixer: AmbientMixer? = null
-    private val mainHandler = Handler(Looper.getMainLooper())
-    private val ioExecutor = Executors.newSingleThreadExecutor { r ->
-        Thread(r, "cloudbreath-journal-io").apply { isDaemon = true }
-    }
+
+    // Lazy so JVM unit tests that inject a synchronous poster never touch the
+    // Android Looper/Handler stubs.
+    private val mainHandler: Handler by lazy { Handler(Looper.getMainLooper()) }
+    private val mainPoster: (Runnable) -> Unit =
+        testMainPoster ?: { runnable -> mainHandler.post(runnable) }
+
+    private val clock: Clock get() = injectedClock ?: SystemClock
+
+    /**
+     * Single-writer journal queue. The persist lambda reads the repository's
+     * locked snapshot document; the queue's IO thread is the only thread that
+     * touches [JournalStore] file IO (load / clear are also run via [runIo]).
+     */
+    private val writeQueue: JournalWriteQueue = testWriteQueue ?: JournalWriteQueue(
+        persist = { data -> repository?.saveJournalData(data) },
+        onPersistError = {
+            mainPoster(Runnable { recoveryNoticeKey = RECOVERY_WRITE_FAILED_KEY })
+        },
+    )
 
     private val calendar = CloudbreathCalendar()
     private var session: BreathSession? = null
@@ -134,18 +166,18 @@ class CloudbreathController {
         repository = repo
         mixer = AmbientMixer(app)
 
-        // Startup load + recovery flow on the IO thread; publish on main.
-        ioExecutor.execute {
+        // Startup load + recovery flow on the single IO thread; publish on main.
+        writeQueue.runIo {
             val notice = try {
                 repo.load()
                 repo.recoveryMessage
             } catch (_: Throwable) {
                 RECOVERY_UNKNOWN_KEY
             }
-            mainHandler.post {
+            mainPoster(Runnable {
                 recoveryNoticeKey = notice
                 publishJournal()
-            }
+            })
         }
     }
 
@@ -204,9 +236,12 @@ class CloudbreathController {
     fun clearJournal() {
         clearConfirmOpen = false
         val repo = repository ?: return
-        ioExecutor.execute {
+        // Drop any coalesced write of the old journal so it cannot be rewritten
+        // after the clear; the clear task itself runs on the same IO thread.
+        writeQueue.cancelPending()
+        writeQueue.runIo {
             runCatching { repo.clear() }
-            mainHandler.post { publishJournal() }
+            mainPoster(Runnable { publishJournal() })
         }
     }
 
@@ -262,7 +297,7 @@ class CloudbreathController {
             mode = settings.lastMode,
             durationMinutes = settings.lastDurationMinutes,
         ).normalized()
-        val newSession = BreathSession(config = config, clock = SystemClock, calendar = calendar)
+        val newSession = BreathSession(config = config, clock = clock, calendar = calendar)
         session = newSession
         lastPhaseKey = null
         completionHandled = false
@@ -275,13 +310,24 @@ class CloudbreathController {
         mixer?.startSession(settings)
     }
 
+    /**
+     * RUNNING -> PAUSED, flushing the final active delta inside
+     * [BreathSession.pause]. If that flush crosses the planned duration the
+     * domain settles COMPLETED with a natural check-in; this controller then
+     * converges the single completion flow (write + panel + audio + haptic)
+     * instead of leaving a COMPLETED stage without a panel or journal record.
+     */
     fun pauseSession() {
         val s = session ?: return
         if (s.status != SessionStatus.RUNNING) return
         s.pause()
         sessionStatus = s.status
         frame = s.frame
-        mixer?.pauseAll()
+        if (s.status == SessionStatus.COMPLETED) {
+            onNaturalCompletion(s)
+        } else {
+            mixer?.pauseAll()
+        }
     }
 
     fun resumeSession() {
@@ -298,6 +344,9 @@ class CloudbreathController {
         if (sessionStatus != SessionStatus.RUNNING && sessionStatus != SessionStatus.PAUSED) return
         endConfirmWasRunning = sessionStatus == SessionStatus.RUNNING
         if (endConfirmWasRunning) pauseSession()
+        // The pause flush may have reached the plan: the natural completion
+        // panel owns the UI now; never stack the end-confirm card on top.
+        if (sessionStatus == SessionStatus.COMPLETED) return
         endConfirmOpen = true
     }
 
@@ -313,9 +362,23 @@ class CloudbreathController {
         val s = session ?: return
         if (!endConfirmOpen) return
         endConfirmOpen = false
-        val checkIn = s.finishEarly()
-        handleCheckIn(checkIn, natural = false)
-        mixer?.fadeOutAndResetAll()
+        // Defensive convergence: if the pause/finish flush already settled the
+        // plan (the ~one-frame boundary race), reuse the natural check-in and
+        // completion panel instead of calling finishEarly() on COMPLETED (which
+        // throws IllegalStateException).
+        if (s.status == SessionStatus.COMPLETED) {
+            onNaturalCompletion(s)
+            return
+        }
+        val checkIn = try {
+            s.finishEarly()
+        } catch (_: Throwable) {
+            // Click path must never crash; fall back to any record the flush
+            // already produced, otherwise there is nothing to record.
+            s.checkIn
+        } ?: return
+        commitCheckIn(checkIn, natural = false)
+        runCatching { mixer?.fadeOutAndResetAll() }
         sessionStatus = s.status
         frame = s.frame
     }
@@ -334,17 +397,21 @@ class CloudbreathController {
      * Per-frame pump driven by the main screen's `withFrameNanos` loop. The
      * engine accumulates only RUNNING wall time; completion is detected here
      * exactly once and produces the check-in + completion panel + haptic signal.
+     * The body is fully guarded so a single frame error can never kill the
+     * frame loop coroutine.
      */
     fun pump() {
-        val s = session ?: return
-        if (s.status != SessionStatus.RUNNING) return
-        s.tick()
-        val current = s.frame
-        frame = current
-        if (s.status == SessionStatus.COMPLETED) {
-            onNaturalCompletion(s)
-        } else {
-            detectPhaseCue(current)
+        runCatching {
+            val s = session ?: return@runCatching
+            if (s.status != SessionStatus.RUNNING) return@runCatching
+            s.tick()
+            val current = s.frame
+            frame = current
+            if (s.status == SessionStatus.COMPLETED) {
+                onNaturalCompletion(s)
+            } else {
+                detectPhaseCue(current)
+            }
         }
     }
 
@@ -389,12 +456,15 @@ class CloudbreathController {
         }
     }
 
-    /** Called from ActivityLifecycleCallbacks.onActivityStopped (best-effort flush). */
+    /**
+     * Called from ActivityLifecycleCallbacks.onActivityStopped (SPEC 6.2):
+     * cancel the 300 ms coalescing window and force the latest journal document
+     * to disk, waiting for the single IO thread. The journal is a small JSON
+     * document, so the bounded wait is safe on the main-thread stop path.
+     */
     fun onActivityStopped() {
-        // Journal writes are synchronous atomic commits per check-in and
-        // settings use SharedPreferences.apply(); this barrier just lets any
-        // startup/clear IO finish before the process is likely cached.
-        ioExecutor.execute { /* barrier */ }
+        val repo = repository ?: return
+        writeQueue.flush(repo.toJournalData(clock.nowMillis()))
     }
 
     // ======================================================================
@@ -413,30 +483,49 @@ class CloudbreathController {
         }
     }
 
+    /**
+     * Unique natural-completion exit for both the frame pump and the pause /
+     * end boundary paths. [completionHandled] guarantees the check-in is
+     * committed once; the domain session already owns the [CheckIn].
+     */
     private fun onNaturalCompletion(s: BreathSession) {
         if (completionHandled) return
         completionHandled = true
         val checkIn = s.checkIn ?: return
-        handleCheckIn(checkIn, natural = true)
-        mixer?.fadeOutAndResetAll()
-        mixer?.playComplete()
+        commitCheckIn(checkIn, natural = true)
+        runCatching {
+            mixer?.fadeOutAndResetAll()
+            mixer?.playComplete()
+        }
         completionHapticSignal += 1
         sessionStatus = SessionStatus.COMPLETED
         frame = s.frame
     }
 
-    private fun handleCheckIn(checkIn: CheckIn, natural: Boolean) {
+    /**
+     * Commits a check-in to the thread-safe in-memory repository on the
+     * caller thread (main / frame), computes the completion summary
+     * synchronously so the panel can render even if disk persistence later
+     * fails, refreshes the journal snapshot, and schedules the coalesced
+     * atomic file write on the IO queue. Any persistence failure is reported
+     * through [RECOVERY_WRITE_FAILED_KEY] by the queue callback; this method
+     * itself never throws.
+     */
+    private fun commitCheckIn(checkIn: CheckIn, natural: Boolean) {
         val repo = repository ?: return
-        repo.add(checkIn)
-        publishJournal()
-        val stats = repo.stats(SystemClock.nowMillis(), calendar)
-        completionInfo = CompletionInfo(
-            checkIn = checkIn,
-            natural = natural,
-            streak = stats.streak,
-            totalMinutes = stats.totalMinutes,
-            monthDays = stats.monthDays,
-        )
+        runCatching {
+            repo.append(checkIn)
+            val stats = repo.stats(clock.nowMillis(), calendar)
+            completionInfo = CompletionInfo(
+                checkIn = checkIn,
+                natural = natural,
+                streak = stats.streak,
+                totalMinutes = stats.totalMinutes,
+                monthDays = stats.monthDays,
+            )
+            publishJournal()
+            writeQueue.requestSave(repo.toJournalData(clock.nowMillis()))
+        }
     }
 
     private fun publishJournal() {
@@ -444,7 +533,7 @@ class CloudbreathController {
         journalView = JournalView(
             revision = journalView.revision + 1,
             checkIns = repo.checkIns,
-            stats = repo.stats(SystemClock.nowMillis(), calendar),
+            stats = runCatching { repo.stats(clock.nowMillis(), calendar) }.getOrNull(),
         )
     }
 
@@ -454,6 +543,9 @@ class CloudbreathController {
 
         /** UI notice key for a newer-schema journal that this build cannot read. */
         const val RECOVERY_UNKNOWN_KEY: String = "journal_data_unknown_version"
+
+        /** UI notice key for a check-in whose disk write failed (memory kept). */
+        const val RECOVERY_WRITE_FAILED_KEY: String = "journal_write_failed"
 
         // Locale aliases to keep the toggle expression readable.
         private val AppLocaleZh = io.github.boulea7.cloudbreath.core.AppLocale.ZH_CN

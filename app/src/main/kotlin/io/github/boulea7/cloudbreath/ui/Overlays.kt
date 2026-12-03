@@ -38,8 +38,11 @@ import io.github.boulea7.cloudbreath.tokens.spatialHitTarget
 
 /**
  * Full-window modal scrim for in-main-window confirmation cards and the
- * completion panel. The scrim itself consumes touches (and performs the safe
- * dismiss action); real buttons inside the card handle their own taps.
+ * completion panel. The scrim consumes touches so gaze/pinch outside the card
+ * never reaches the stage behind it; the action performed on scrim click is
+ * chosen by the caller. End/Clear confirm cards pass the safe cancel action;
+ * the completion panel passes a no-op so its summary can only be dismissed via
+ * its three buttons or the Esc back chain (SPEC §4.2 COMPLETED actions).
  */
 @Composable
 private fun CloudModalScrim(
@@ -229,7 +232,11 @@ fun CompletionPanel(
     val opaque = controller.settings.reduceTransparency
     val modeName = copy.modeName[BreathMode.fromId(info.checkIn.mode)] ?: info.checkIn.mode
 
-    CloudModalScrim(onScrimClick = onDone) {
+    // The completion panel is intentionally non-dismissable via its scrim:
+    // after natural completion the cloud remains visible beside the card and a
+    // habitual pinch on it must not close the summary (SPEC §4.2 defines only
+    // play-again / view-journal / done + Esc). The scrim still consumes input.
+    CloudModalScrim(onScrimClick = { }) {
         Column(
             modifier = Modifier
                 .width(620.dp)

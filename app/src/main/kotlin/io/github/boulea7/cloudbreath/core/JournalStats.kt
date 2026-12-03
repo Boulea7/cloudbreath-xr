@@ -59,6 +59,15 @@ object JournalStats {
 
     private const val SECONDS_PER_MINUTE: Int = 60
 
+    /**
+     * Parses the canonical `yyyy-MM-dd` day key. Returns null for structurally
+     * valid-but-semantically-invalid values (`2026/12/04`, `2026-13-40`, …) so
+     * one bad record can never crash streak / month statistics on the main thread
+     * (SPEC 6.2: a single bad entry is skipped, the journal keeps working).
+     */
+    fun parseDayKey(key: String): LocalDate? =
+        runCatching { LocalDate.parse(key) }.getOrNull()
+
     /** A record lights a calendar day iff its active seconds reach 60. */
     fun isCheckInDay(record: CheckIn): Boolean = record.lightsCalendarDay
 
@@ -91,7 +100,9 @@ object JournalStats {
      * cross-year boundaries are handled by [LocalDate] arithmetic.
      */
     fun streak(checkIns: List<CheckIn>, today: LocalDate): Int {
-        val activeDays = activeDayKeys(checkIns).mapTo(HashSet()) { LocalDate.parse(it) }
+        val activeDays = activeDayKeys(checkIns)
+            .mapNotNull { parseDayKey(it) }
+            .toHashSet()
         var cursor = if (today in activeDays) today else today.minusDays(1)
         var streak = 0
         while (cursor in activeDays) {
@@ -104,7 +115,7 @@ object JournalStats {
     /** Distinct check-in days within the given month (1..12). */
     fun monthActiveDays(checkIns: List<CheckIn>, year: Int, month: Int): Int =
         activeDayKeys(checkIns).count { key ->
-            val date = LocalDate.parse(key)
+            val date = parseDayKey(key) ?: return@count false
             date.year == year && date.monthValue == month
         }
 

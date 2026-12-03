@@ -161,17 +161,24 @@ class JournalStore(
         )
         val root = JournalCodec.toJson(stamped)
 
-        FileOutputStream(tmpFile).use { fos ->
-            OutputStreamWriter(fos, StandardCharsets.UTF_8).use { writer ->
-                writer.write(root.toString(2))
-                writer.flush()
+        try {
+            FileOutputStream(tmpFile).use { fos ->
+                OutputStreamWriter(fos, StandardCharsets.UTF_8).use { writer ->
+                    writer.write(root.toString(2))
+                    writer.flush()
+                }
+                try {
+                    fos.fd.sync()
+                } catch (_: java.io.IOException) {
+                    // fsync may be refused by some sandboxes; the same-directory
+                    // atomic rename is still the commit point.
+                }
             }
-            try {
-                fos.fd.sync()
-            } catch (_: java.io.IOException) {
-                // fsync may be refused by some sandboxes; the same-directory
-                // atomic rename is still the commit point.
-            }
+        } catch (e: java.io.IOException) {
+            // ENOSPC / unwritable directory / I/O failure: normalize to the
+            // storage exception the controller catches at the write boundary so
+            // the in-memory journal and completion flow stay alive (SPEC 6.2).
+            throw JournalStorageException("Failed to write ${tmpFile.absolutePath}", e)
         }
 
         if (file.exists()) {

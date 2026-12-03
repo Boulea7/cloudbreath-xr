@@ -30,6 +30,7 @@ import io.github.boulea7.cloudbreath.state.CloudbreathController
 import io.github.boulea7.cloudbreath.tokens.CloudbreathTokens
 import io.github.boulea7.cloudbreath.tokens.cloudGlassSurface
 import io.github.boulea7.cloudbreath.tokens.spatialHitTarget
+import kotlin.math.roundToInt
 
 /**
  * Right-side native Subwindow (SPEC §5.1): language, reduce transparency,
@@ -213,6 +214,7 @@ fun SettingsSubwindowContent(
                 textScale = ts,
                 enabled = settings.cueSoundEnabled,
                 icon = PicoIcons.Filled.VolumeLoud,
+                contentDescription = copy.cueVolumeLabel,
             )
 
             CloudDivider()
@@ -220,6 +222,7 @@ fun SettingsSubwindowContent(
             // Ambient mix ----------------------------------------------------
             CloudSectionLabel(copy.sectionAudioMix, ts)
             ChannelControl(
+                copy = copy,
                 name = copy.channelRain,
                 icon = CloudbreathIcons.Rain,
                 channel = settings.rain,
@@ -233,6 +236,7 @@ fun SettingsSubwindowContent(
                 },
             )
             ChannelControl(
+                copy = copy,
                 name = copy.channelBirds,
                 icon = CloudbreathIcons.Birds,
                 channel = settings.birds,
@@ -246,6 +250,7 @@ fun SettingsSubwindowContent(
                 },
             )
             ChannelControl(
+                copy = copy,
                 name = copy.channelWind,
                 icon = CloudbreathIcons.Wind,
                 channel = settings.wind,
@@ -347,6 +352,7 @@ private fun TextSizeOption(
 
 @Composable
 private fun ChannelControl(
+    copy: CloudbreathCopy,
     name: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     channel: AmbientChannelSettings,
@@ -373,6 +379,10 @@ private fun ChannelControl(
             textScale = textScale,
             enabled = channel.enabled,
             icon = icon,
+            contentDescription = copy.channelVolume(
+                name,
+                (channel.volume.coerceIn(0f, 1f) * 100).roundToInt(),
+            ),
         )
     }
 }

@@ -113,6 +113,8 @@ fun JournalWindow(controller: CloudbreathController) {
             .onPreviewKeyEvent { event ->
                 val native = event.nativeKeyEvent
                 if (native.action != android.view.KeyEvent.ACTION_DOWN) return@onPreviewKeyEvent false
+                // Held keys must not repeatedly close/reopen the window.
+                if (native.repeatCount != 0) return@onPreviewKeyEvent false
                 when (native.keyCode) {
                     AndroidKeyEvent.KEYCODE_ESCAPE, AndroidKeyEvent.KEYCODE_C -> {
                         closeJournal()
@@ -305,15 +307,24 @@ fun JournalWindow(controller: CloudbreathController) {
                     }
                 }
 
-                month.weeks.forEach { week ->
-                    Row(modifier = Modifier.fillMaxWidth()) {
-                        week.forEach { cell ->
-                            CalendarCell(
-                                cell = cell,
-                                copy = copy,
-                                textScale = ts,
-                                modifier = Modifier.weight(1f),
-                            )
+                // The six week rows form their own tight group: the calendar
+                // card's 16dp spacedBy must not also separate weeks (that pushed
+                // the 6th week ~17dp past the 720x820 window viewport). Cells
+                // already carry 2dp padding, so 4dp between rows is enough.
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    month.weeks.forEach { week ->
+                        Row(modifier = Modifier.fillMaxWidth()) {
+                            week.forEach { cell ->
+                                CalendarCell(
+                                    cell = cell,
+                                    copy = copy,
+                                    textScale = ts,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
                         }
                     }
                 }
@@ -444,10 +455,13 @@ private fun CalendarCell(
                     text = cell.dayOfMonth.toString(),
                     fontSize = CloudbreathTokens.scaled(CloudbreathTokens.CalendarDaySize, textScale),
                     fontWeight = if (cell.isToday) CloudbreathTokens.StrongWeight else CloudbreathTokens.BodyWeight,
-                    color = when {
-                        !cell.inMonth -> CloudbreathTokens.TextMuted.copy(alpha = 0.35f)
-                        cell.tier >= 3 -> CloudbreathTokens.TextOnAccent
-                        else -> CloudbreathTokens.TextPrimary
+                    // All filled tiers are opaque milk->blue pre-blends with
+                    // dark ink contrast >= 6:1 (CloudbreathTokens.calendarTierFill);
+                    // only out-of-month padding days stay muted.
+                    color = if (!cell.inMonth) {
+                        CloudbreathTokens.TextMuted.copy(alpha = 0.35f)
+                    } else {
+                        CloudbreathTokens.TextPrimary
                     },
                 )
                 if (cell.checked) {
@@ -498,12 +512,16 @@ private fun RecentRecordRow(
                 color = CloudbreathTokens.TextMuted,
             )
         }
-        RecordTag(completed = record.completed, label = if (record.completed) copy.recordCompletedTag else copy.recordEarlyTag)
+        RecordTag(
+            completed = record.completed,
+            label = if (record.completed) copy.recordCompletedTag else copy.recordEarlyTag,
+            textScale = textScale,
+        )
     }
 }
 
 @Composable
-private fun RecordTag(completed: Boolean, label: String) {
+private fun RecordTag(completed: Boolean, label: String, textScale: Float) {
     val shape = RoundedCornerShape(CloudbreathTokens.RadiusPill)
     Row(
         modifier = Modifier
@@ -525,7 +543,7 @@ private fun RecordTag(completed: Boolean, label: String) {
         }
         Text(
             text = label,
-            fontSize = CloudbreathTokens.scaled(CloudbreathTokens.MetaSize, 1f),
+            fontSize = CloudbreathTokens.scaled(CloudbreathTokens.MetaSize, textScale),
             fontWeight = CloudbreathTokens.StrongWeight,
             color = if (completed) CloudbreathTokens.OkInk else CloudbreathTokens.AccentInk,
             maxLines = 1,
