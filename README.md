@@ -3,6 +3,8 @@
 一款面向 **PICO Space Pro（PICO OS 6）与 Vibe Lab / PICO Space Program** 的完全离线
 空间呼吸练习应用（Kotlin + PICO Spatial SDK 6.3.4 Spatial Compose）。
 
+## 核心亮点
+
 一朵原创 Canvas 绘制的发光柔白云团悬浮在主窗口中央，按三种经核验的呼吸节律缩放与明暗变化：
 
 - **4-7-8 呼吸**：吸 4s → 屏 7s → 呼 8s（周期 19s）
@@ -23,6 +25,36 @@ Space/Enter、数字键 1/2/3、C/S/Esc）。练习完成自动打卡；独立�
 令牌集中在 `app/src/main/kotlin/io/github/boulea7/cloudbreath/tokens/CloudbreathTokens.kt`；
 支持减少透明度（纯白实底）、三档字号、减少动效、关闭触觉与提示音；所有可点区域 ≥ 60dp，
 无黑色/深灰实色描边、无 emoji 图标。默认简体中文，可即时切换 English。
+
+## 截图与商店物料
+
+下列图片由仓库内 `tools/make_icon.py` / `tools/make_poster.py` 基于原创云标
+（与应用内 `CloudbreathIcons.CloudBrand` 同一条贝塞尔路径）和随仓 OFL 字体渲染，
+界面 mock 与真实 Compose 布局共用同一套颜色、圆角与文案令牌。
+
+| 横版主海报 `store/poster-2560x1440.jpg`（2560×1440） | Space Program 方海报 `store/square-poster-1024.jpg`（1024×1024） |
+| --- | --- |
+| ![云息 Cloudbreath 横版主海报](store/poster-2560x1440.jpg) | ![云息 Cloudbreath 方海报](store/square-poster-1024.jpg) |
+
+详情图 `store/detail-1.jpg`（2560×1440，呼吸舞台 + 打卡日历第二窗口）：
+
+![云息详情图：空间呼吸舞台与打卡日历](store/detail-1.jpg)
+
+商店图标 `store/icon-1024.jpg`（1024×1024，白色液态玻璃徽章 + 原创云标；
+包内另有 PXRC-Package-R1001 三层图标与 SDF 深度掩码）：
+
+![云息 Cloudbreath 应用图标](store/icon-1024.jpg)
+
+**真机截图位**：以下截屏待在 PICO Space Pro（PICO OS 6）上由用户本人补拍，
+建议 2560×1440、JPG/PNG、单张 ≤5 MiB，放入 `docs/screenshots/` 后替换本节 mock：
+
+- [ ] `docs/screenshots/01-stage.png` — 主窗口呼吸舞台：柔白云团、相位文字与 44sp 倒计时
+- [ ] `docs/screenshots/02-patterns-sound.png` — 三种节律、3/5/10 分钟时长与三通道 CC0 音景混音
+- [ ] `docs/screenshots/03-journal.png` — 第二窗口打卡日历：五档月历强度格、连续天数与累计统计
+- [ ] `docs/screenshots/04-complete.png` — 完成面板与自动打卡反馈
+- [ ] `docs/screenshots/05-settings.png` — 设置：中英切换、三档字号、减少动效、数据与隐私说明
+
+物料生成与校验流程见 [store/README.md](store/README.md)。
 
 ## 屏幕清单
 
@@ -86,15 +118,42 @@ ANDROID_HOME=$HOME/Library/Android/sdk \
 python3 -I tools/vibelab_check.py
 python3 -I -m unittest discover -s tools
 
-# Spatial 人因 / 反例 lint（严格模式应 0 error 0 warning）
-node /Users/ln/Developer/Personal/pico-space-pro-kit/tools/spatial-lint/cli.mjs --strict \
+# Spatial 人因 / 反例 lint（strict 模式应 0 error 0 warning）
+# spatial-lint 位于同级的 pico-space-pro-kit 检出，路径按本机位置调整：
+node ../pico-space-pro-kit/tools/spatial-lint/cli.mjs --strict \
   app/src/main/kotlin app/src/main/AndroidManifest.xml app/build.gradle.kts
 ```
 
 真机安装、启动、截图与 30 分钟 soak 由用户本人在 PICO Space Pro 上执行
 （Agent 不对头显执行任何 adb 写操作）；Agent 的验证边界为编译、JVM 单测、lint 与代码审查。
 
-## 许可
+## 隐私与数据
 
-- 代码：[MIT](LICENSE)，Copyright (c) 2026 Boulea7。
-- 音频：CC0-1.0，逐条来源 / 作者 / 校验见 [ASSET_CREDITS.md](ASSET_CREDITS.md)。
+云息是**完全离线、无账号**的应用，默认且唯一的网络状态是不联网：
+
+- `app/src/main/AndroidManifest.xml` 不声明任何 `uses-permission`，因此没有
+  INTERNET 权限，也不申请麦克风、相机、位置、通讯录或存储等运行时权限；
+- 不集成任何统计、广告、崩溃上报或第三方分析 SDK，依赖只有 AndroidX 与
+  PICO Spatial SDK（平台 SDK）；
+- 设置保存在本机 `SharedPreferences("cloudbreath_settings")`（语言、字号、
+  透明度、动效、触觉、提示音与音景混音）；
+- 打卡记录保存在应用私有目录 `filesDir/cloudbreath/journal.json`，采用
+  临时文件 + fsync + 原子改名写入，保留 `journal.json.bak` 备份，主文件损坏时
+  隔离并从备份恢复；`android:allowBackup="false"`，不进入系统云备份；
+- 三套音景与提示音均为随 APK 分发的 CC0 音频，播放全程不产生网络请求；
+- 可在「设置 → 数据与隐私 → 清空全部打卡数据」删除全部记录（二次确认），
+  卸载应用即清除全部本地数据。
+
+完整的简体中文隐私政策见 [PRIVACY.md](PRIVACY.md)。
+
+## 许可与素材署名
+
+- 应用代码以 [MIT License](LICENSE) 发布，Copyright (c) 2026 Boulea7。
+- 雨 / 森林鸟鸣 / 风三套音景及相位钟声、完成轻音均为
+  [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) 公有领域素材，
+  逐条原始来源、作者与文件校验见 [ASSET_CREDITS.md](ASSET_CREDITS.md)；
+  本仓库未复制任何带署名义务（CC-BY / OGA-BY 等）的音频。
+- 应用图标、商店物料与界面内的云标、日历、雨滴、鸟鸣、风等图形均为仓库内
+  原创矢量 / Pillow 绘制（`CloudIcons.kt`、`tools/make_cloud_source.py`）；
+  海报字体为 Noto Sans SC（SIL Open Font License 1.1，许可文本见
+  `tools/fonts/NotoSansSC-OFL.txt`）。
