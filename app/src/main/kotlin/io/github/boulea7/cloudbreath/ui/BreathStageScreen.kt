@@ -945,7 +945,10 @@ private fun ModeCard(
                 contentDescription = "${copy.modeName[mode]}，${copy.modeSubtitle[mode]}"
                 this.selected = selected
             }
-            .alpha(if (enabled) 1f else 0.55f)
+            // While the config is locked mid-session the selected mode card
+            // stays fully opaque (its white text on brand blue must remain the
+            // most readable element); only the unselected cards recede.
+            .alpha(if (enabled || selected) 1f else 0.6f)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
@@ -967,7 +970,9 @@ private fun ModeCard(
                     text = copy.modeSubtitle[mode].orEmpty(),
                     fontSize = CloudbreathTokens.scaled(CloudbreathTokens.MetaSize, textScale),
                     fontWeight = CloudbreathTokens.BodyWeight,
-                    color = if (selected) CloudbreathTokens.TextOnAccent.copy(alpha = 0.85f)
+                    // Pure white on AccentSurface is ~4.95:1; the old 85% white
+                    // measured only ~4.06:1 even at full card opacity.
+                    color = if (selected) CloudbreathTokens.TextOnAccent
                     else CloudbreathTokens.TextMuted,
                 )
             }
@@ -1138,7 +1143,11 @@ private fun StagePanel(
                     color = CloudbreathTokens.TextSecondary,
                 )
                 Text(
-                    text = copy.cycleCount(frame.cycleCount),
+                    // frame.cycleCount is the number of FULLY completed cycles;
+                    // the session is currently inside cycle completed+1, and the
+                    // string is ordinal ("第 N 个周期" / "Cycle N"), so show
+                    // the in-progress cycle number.
+                    text = copy.cycleCount(frame.cycleCount + 1),
                     fontSize = CloudbreathTokens.scaled(CloudbreathTokens.MetaSize, textScale),
                     fontWeight = CloudbreathTokens.BodyWeight,
                     color = CloudbreathTokens.TextMuted,

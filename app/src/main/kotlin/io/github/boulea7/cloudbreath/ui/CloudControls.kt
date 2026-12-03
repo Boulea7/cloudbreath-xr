@@ -14,13 +14,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.pico.spatial.ui.design.Icon
 import com.pico.spatial.ui.design.Slider
+import com.pico.spatial.ui.design.SliderDefaults
 import com.pico.spatial.ui.design.Switch
+import com.pico.spatial.ui.design.SwitchDefaults
 import com.pico.spatial.ui.design.Text
 import io.github.boulea7.cloudbreath.tokens.CloudbreathTokens
 import io.github.boulea7.cloudbreath.tokens.cloudGlassSurface
@@ -45,6 +48,37 @@ fun CloudSectionLabel(
         color = CloudbreathTokens.TextPrimary,
     )
 }
+
+/**
+ * Branded colors for the PICO [Switch]. The design library's default checked
+ * track is its Azure (#0079FF), which clashes with the single Cloudbreath
+ * brand blue [CloudbreathTokens.AccentSurface] (#4A63E8); the off track uses
+ * the warm hairline token so no dark/grey solid stroke is introduced.
+ */
+@Composable
+private fun cloudSwitchColors() = SwitchDefaults.switchColors(
+    checkedTrackColor = CloudbreathTokens.AccentSurface,
+    checkedThumbColor = Color.White,
+    uncheckedTrackColor = CloudbreathTokens.HairlineStrong,
+    uncheckedThumbColor = Color.White,
+)
+
+/**
+ * Branded colors for the PICO [Slider]: cloud-blue filled progress over a
+ * warm hairline rail and a white thumb. [CloudbreathTokens.AccentSurfacePressed]
+ * is the fill while the thumb is hovered / pressed / dragged (the library's
+ * `progressHighColor` interaction slot). The blue fill-to-warm-rail contrast
+ * is >= 3:1 at every volume value.
+ */
+@Composable
+private fun cloudSliderColors() = SliderDefaults.sliderColors(
+    trackColor = CloudbreathTokens.HairlineStrong,
+    progressColor = CloudbreathTokens.AccentSurface,
+    progressHighColor = CloudbreathTokens.AccentSurfacePressed,
+    thumbColor = Color.White,
+    thumbHighColor = Color.White,
+    segmentDotColor = CloudbreathTokens.HairlineStrong,
+)
 
 /** Label + PICO switch row; the switch carries the 60dp hit target. */
 @Composable
@@ -75,6 +109,7 @@ fun CloudToggleRow(
             checked = checked,
             onCheckedChange = onCheckedChange,
             enabled = enabled,
+            colors = cloudSwitchColors(),
             modifier = Modifier
                 .spatialHitTarget()
                 .semantics { this.contentDescription = contentDescription },
@@ -129,6 +164,7 @@ fun CloudVolumeRow(
             onValueChange = onValueChange,
             enabled = enabled,
             valueRange = 0f..1f,
+            colors = cloudSliderColors(),
             modifier = Modifier
                 .fillMaxWidth()
                 .spatialHitTarget()
@@ -185,6 +221,7 @@ fun CompactVolumeRow(
             onValueChange = onValueChange,
             enabled = enabled,
             valueRange = 0f..1f,
+            colors = cloudSliderColors(),
             modifier = Modifier
                 .weight(1f)
                 .heightIn(min = CloudbreathTokens.HitMin)
@@ -235,7 +272,11 @@ fun CloudChoiceChip(
                 this.contentDescription = contentDescription ?: label
                 this.selected = selected
             }
-            .alpha(if (enabled) 1f else 0.5f)
+            // A locked config only recedes the unselected options; the selected
+            // chip keeps full opacity so the current choice stays readable at
+            // 1-1.5 m during a session (review finding: selected chip was the
+            // hardest-to-read element).
+            .alpha(if (enabled || selected) 1f else 0.6f)
             .padding(horizontal = if (compact) 8.dp else 14.dp),
         contentAlignment = Alignment.Center,
     ) {

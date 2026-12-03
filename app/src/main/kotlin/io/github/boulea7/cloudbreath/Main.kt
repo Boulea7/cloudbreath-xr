@@ -3,6 +3,7 @@ package io.github.boulea7.cloudbreath
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.unit.dp
 import com.pico.spatial.ui.design.PicoTheme
+import com.pico.spatial.ui.design.defaultColorScheme
 import com.pico.spatial.ui.foundation.dsl.DefaultWindowContainer
 import com.pico.spatial.ui.foundation.dsl.Form
 import com.pico.spatial.ui.foundation.dsl.SpatialAppScope
@@ -13,9 +14,23 @@ import com.pico.spatial.ui.platform.LocalControllerHapticConfiguration
 import com.pico.spatial.ui.platform.resize.ContainerResizeType
 import io.github.boulea7.cloudbreath.spatial.ZeroHoverBuzzHapticConfiguration
 import io.github.boulea7.cloudbreath.state.CloudbreathController
+import io.github.boulea7.cloudbreath.tokens.CloudbreathTokens
 import io.github.boulea7.cloudbreath.ui.BreathStageScreen
 import io.github.boulea7.cloudbreath.ui.CLOUDBREATH_JOURNAL_ID
 import io.github.boulea7.cloudbreath.ui.JournalWindow
+
+/**
+ * PICO design theme mapped onto the Cloudbreath brand. The library's default
+ * `interaction` color is its Azure (#0079FF); overriding it with the brand
+ * cloud blue ([CloudbreathTokens.AccentSurface] #4A63E8) makes PICO controls
+ * that rely on theme defaults (Buttons and friends) share the app's single
+ * brand color. The Switch/Slider rows in CloudControls additionally pass
+ * explicit brand colors, which also makes the JVM store screenshots
+ * deterministic (their hosts do not wrap PicoTheme).
+ */
+private val CloudbreathPicoColorScheme = defaultColorScheme(
+    interaction = CloudbreathTokens.AccentSurface,
+)
 
 /**
  * Cloudbreath spatial app graph (SPEC §5.3):
@@ -31,7 +46,7 @@ import io.github.boulea7.cloudbreath.ui.JournalWindow
 fun mainApp(scope: SpatialAppScope) =
     with(scope) {
         DefaultWindowContainer {
-            PicoTheme {
+            PicoTheme(colorScheme = CloudbreathPicoColorScheme) {
                 CompositionLocalProvider(
                     LocalControllerHapticConfiguration provides ZeroHoverBuzzHapticConfiguration,
                 ) {
@@ -51,7 +66,7 @@ fun mainApp(scope: SpatialAppScope) =
             worldScale = WorldScale.Dynamic,
             enableMaterialBackground = true,
         ) {
-            PicoTheme {
+            PicoTheme(colorScheme = CloudbreathPicoColorScheme) {
                 CompositionLocalProvider(
                     LocalControllerHapticConfiguration provides ZeroHoverBuzzHapticConfiguration,
                 ) {
