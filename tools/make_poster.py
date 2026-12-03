@@ -354,7 +354,12 @@ DETAIL2_BULLETS = [
     "雨 / 森林鸟鸣 / 风：三套 CC0 音景，全部随 APK 离线分发",
     "每个通道独立开关与音量滑块，三路可任意混音",
     "相位轻柔钟声与完成轻音同样由本地音频播放",
-    "提示音、触觉与动效均可在设置中按偏好关闭",
+    # The detail-2 frame is the settings Subwindow scrolled to the mixer:
+    # only the three channel rows plus the fixed header/close button are
+    # visible. Keep this line frame-consistent (the cue/haptic/motion
+    # toggles live further down the same scroll column and are described in
+    # vibelab.yaml / the app itself, not in this composite).
+    "设置为独立悬浮子窗口，右上角「关闭」一键收起返回舞台",
 ]
 
 DETAIL3_CAPTION_ZH = "打卡日历 · 连续天数与练习统计"
@@ -386,35 +391,72 @@ def make_wide_poster(stage: Image.Image, font_path: Path | None,
     font_caption = load_font(34, 600, font_path)
 
     left_x = 150
-    # Brand badge.
+    chip_right_bound = 1180
+    chip_h = 72
+    chip_row_step = 92
+
+    # The left column is one measured vertical stack (brand badge -> Chinese
+    # title -> English title -> subtitle -> feature chips). Its internal rhythm
+    # is preserved, but the whole stack is centred on the 1440 px canvas so
+    # the column's visual mass matches the right-hand frame + caption group
+    # (bounds y ~300..1132, centre ~716). The URL footer stays pinned near the
+    # bottom as a colophon; this removes the old ~260 px hole between the
+    # chips and the footer that left the column visually top-heavy.
     badge_text = "PICO SPATIAL COMPOSE · CLOUDBREATH"
     bw = text_width(d, badge_text, font_badge) + 64
-    rounded_pill(d, (left_x, 132, left_x + int(bw), 206), fill=ACCENT, radius=37)
-    d.text((left_x + 32, 146), badge_text, font=font_badge, fill=WHITE)
+    badge_h = 74
+    off_badge_text = 14
+    off_title_zh = 118   # badge top -> Chinese title draw origin
+    off_title_en = 338   # badge top -> English title draw origin
+    off_subtitle = 516   # badge top -> subtitle block origin
+    off_chips = 768      # badge top -> first chip row top
+
+    # Count wrapped chip rows first so the stack height is exact. The wrapping
+    # rule below must stay identical to the draw loop.
+    chip_rows = 1
+    cx = left_x
+    for chip in POSTER_CHIPS:
+        cw = int(text_width(d, chip, font_chip)) + 56
+        if cx + cw > chip_right_bound:
+            chip_rows += 1
+            cx = left_x + cw + 24
+        else:
+            cx += cw + 24
+    stack_h = off_chips + chip_h + (chip_rows - 1) * chip_row_step
+    stack_top = (H - stack_h) // 2
+
+    # Brand badge: solid accent fill keeps white text at 4.95:1 (WCAG AA).
+    badge_y = stack_top
+    rounded_pill(d, (left_x, badge_y, left_x + int(bw), badge_y + badge_h),
+                 fill=ACCENT, radius=badge_h // 2)
+    d.text((left_x + 32, badge_y + off_badge_text), badge_text,
+           font=font_badge, fill=WHITE)
 
     # Titles (title left; the real stage screen sits on the right).
-    d.text((left_x - 6, 250), title_zh, font=font_title, fill=INK)
-    d.text((left_x, 470), title_en, font=font_title_en, fill=ACCENT_DEEP)
+    d.text((left_x - 6, stack_top + off_title_zh), title_zh,
+           font=font_title, fill=INK)
+    d.text((left_x, stack_top + off_title_en), title_en,
+           font=font_title_en, fill=ACCENT_DEEP)
 
     # Subtitle.
-    draw_text_block(d, subtitle, (left_x, 648), font_sub, INK_SECONDARY,
-                    max_width=1020, line_gap=14)
+    draw_text_block(d, subtitle, (left_x, stack_top + off_subtitle), font_sub,
+                    INK_SECONDARY, max_width=1020, line_gap=14)
 
     # Feature chips (wrap into rows within the left column).
     cx = left_x
-    cy = 900
+    cy = stack_top + off_chips
     for chip in POSTER_CHIPS:
         cw = int(text_width(d, chip, font_chip)) + 56
-        ch = 72
-        if cx + cw > 1180:
+        if cx + cw > chip_right_bound:
             cx = left_x
-            cy += 92
-        rounded_pill(d, (cx, cy, cx + cw, cy + ch), fill=(255, 255, 255, 235),
-                     outline=HAIRLINE + (255,), width=2, radius=36)
+            cy += chip_row_step
+        rounded_pill(d, (cx, cy, cx + cw, cy + chip_h), fill=(255, 255, 255, 235),
+                     outline=HAIRLINE + (255,), width=2, radius=chip_h // 2)
         d.text((cx + 28, cy + 16), chip, font=font_chip, fill=INK)
         cx += cw + 24
 
-    d.text((left_x, 1300), POSTER_FOOTER, font=font_footer, fill=INK_MUTED)
+    # Footer colophon, pinned to the bottom edge.
+    d.text((left_x, H - 140), POSTER_FOOTER, font=font_footer, fill=INK_MUTED)
 
     # Right-side real stage screenshot in an aspect-matched glass frame
     # (2240x1360 ~= 1190x722, so the whole UI is visible without cropping).
@@ -423,9 +465,11 @@ def make_wide_poster(stage: Image.Image, font_path: Path | None,
     rounded_frame(canvas, stage, frame_box, radius=44)
 
     # Floating caption pill under the frame (original stage caption copy).
+    # Opaque accent keeps the white caption at 4.95:1 even after JPEG encoding;
+    # a translucent fill over the light gradient would drop it to ~4.52:1.
     caption = DETAIL1_CAPTION_ZH
     cap_w = int(text_width(d, caption, font_caption)) + 64
-    rounded_pill(d, (1230, 1062, 1230 + cap_w, 1132), fill=ACCENT + (240,), radius=35)
+    rounded_pill(d, (1230, 1062, 1230 + cap_w, 1132), fill=ACCENT, radius=35)
     d.text((1262, 1078), caption, font=font_caption, fill=WHITE)
 
     return canvas.convert("RGB")
