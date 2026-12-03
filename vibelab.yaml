@@ -42,7 +42,9 @@ app:
   icon: store/icon-1024.jpg       # 1024x1024 JPG <=4 MiB（选填；由 tools/make_icon.py 生成）
   landscape: store/poster-2560x1440.jpg   # 2560x1440 JPG <=5 MiB（必填）
   detail_images:                  # 1-7 张，每张 2560x1440 <=5 MiB
-    - store/detail-1.jpg
+    - store/detail-1.jpg          # 呼吸舞台（4-7-8 吸气进行中，真实 Compose 渲染）
+    - store/detail-2.jpg          # 设置子窗口 · 三通道 CC0 音景混音
+    - store/detail-3.jpg          # 打卡日历第二窗口 · 连续天数与统计
   videos: []                      # 选填，最多 3 个 {file, cover}，MP4 1080p/1440p <=500 MiB
 
 version:

@@ -28,25 +28,31 @@ Space/Enter、数字键 1/2/3、C/S/Esc）。练习完成自动打卡；独立�
 
 ## 截图与商店物料
 
-下列图片由仓库内 `tools/make_icon.py` / `tools/make_poster.py` 基于原创云标
-（与应用内 `CloudbreathIcons.CloudBrand` 同一条贝塞尔路径）和随仓 OFL 字体渲染，
-界面 mock 与真实 Compose 布局共用同一套颜色、圆角与文案令牌。
+横版主海报与三张详情图由 `tools/make_poster.py` 把**真实 Compose 界面**
+（Roborazzi/Robolectric 在 JVM 上渲染的 `store/screens/real-*.png`，与真机
+同一套 Compose 树、颜色、圆角与文案令牌）按左标题右界面版式合成，文字使用
+随仓 OFL Noto Sans SC；商店图标由 `tools/make_icon.py` 基于原创云标
+（与应用内 `CloudbreathIcons.CloudBrand` 同一条贝塞尔路径）生成。
 
 | 横版主海报 `store/poster-2560x1440.jpg`（2560×1440） | Space Program 方海报 `store/square-poster-1024.jpg`（1024×1024） |
 | --- | --- |
 | ![云息 Cloudbreath 横版主海报](store/poster-2560x1440.jpg) | ![云息 Cloudbreath 方海报](store/square-poster-1024.jpg) |
 
-详情图 `store/detail-1.jpg`（2560×1440，呼吸舞台 + 打卡日历第二窗口）：
+详情图（均为 2560×1440，真实界面合成）：
 
-![云息详情图：空间呼吸舞台与打卡日历](store/detail-1.jpg)
+| `store/detail-1.jpg` 呼吸舞台（4-7-8 吸气进行中） | `store/detail-2.jpg` 音景混音 · 三通道 CC0 | `store/detail-3.jpg` 打卡日历第二窗口 |
+| --- | --- | --- |
+| ![云息详情图：空间呼吸舞台](store/detail-1.jpg) | ![云息详情图：音景混音设置](store/detail-2.jpg) | ![云息详情图：打卡日历](store/detail-3.jpg) |
 
 商店图标 `store/icon-1024.jpg`（1024×1024，品牌蓝玻璃卡片 + 居中留白的发光柔白云团，
 单一卡片框架；包内另有 PXRC-Package-R1001 三层图标与 SDF 深度掩码）：
 
 ![云息 Cloudbreath 应用图标](store/icon-1024.jpg)
 
-**真机截图位**：以下截屏待在 PICO Space Pro（PICO OS 6）上由用户本人补拍，
-建议 2560×1440、JPG/PNG、单张 ≤5 MiB，放入 `docs/screenshots/` 后替换本节 mock：
+**可选真机补拍**：现有商店图已使用 JVM 渲染的真实 Compose 界面；若日后在
+PICO Space Pro（PICO OS 6）上补拍 2560×1440、JPG/PNG、单张 ≤5 MiB 的真机
+截屏，可放入 `docs/screenshots/` 并通过 `tools/make_poster.py --screenshot`
+/ `--stage` / `--settings` / `--journal` 替换对应来源后重跑管线：
 
 - [ ] `docs/screenshots/01-stage.png` — 主窗口呼吸舞台：柔白云团、相位文字与 44sp 倒计时
 - [ ] `docs/screenshots/02-patterns-sound.png` — 三种节律、3/5/10 分钟时长与三通道 CC0 音景混音

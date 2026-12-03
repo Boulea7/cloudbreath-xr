@@ -16,11 +16,14 @@ CC0 无法定署名义务；按素材库 `CATALOG.md` 的建议，在此逐条�
 `app/src/main/res/mipmap-xxxhdpi/ic_spatial_launcher.png`、R1001 三层图标
 （`drawable/icon_3d_layer_{0,1,2}.png`）、SDF 深度掩码与 `values/drawables_3d.xml`，
 并通过 `tools/make_icon.py --check` 的内切圆 alpha=255 红线校验。
-`store/poster-2560x1440.jpg`、`store/detail-1.jpg`、`store/square-poster-1024.jpg`
-由 `tools/make_poster.py` 用同一云形与内置 OFL 字体
-（`tools/fonts/NotoSansSC-VF.ttf`，Noto Sans SC，SIL OFL 1.1）渲染的 Cloudbreath
-界面 mock 与生成的云图标产出；提交前 `detail-1.jpg` 应替换为真机截图（见
-`store/README.md`）。上述脚本与生成图均不包含 vibelab-starter 的 Hello Space 占位标。
+`store/poster-2560x1440.jpg`、`store/detail-1.jpg` … `store/detail-3.jpg` 与
+`store/square-poster-1024.jpg` 由 `tools/make_poster.py` 合成：海报与详情图的
+界面部分取自 Roborazzi/Robolectric 在 JVM 上渲染的真实 Compose 截图
+（`store/screens/real-*.png`，测试见 `app/src/test/.../screenshot/`），
+文字使用内置 OFL 字体（`tools/fonts/NotoSansSC-VF.ttf`，Noto Sans SC，
+SIL OFL 1.1），方海报使用上述云图标。上述脚本与生成图均不包含
+vibelab-starter 的 Hello Space 占位标，也不再包含脚本手绘的界面 mock
+（见 `store/README.md`）。
 
 **未复制任何 CC-BY / OGA-BY 等带署名义务的文件**（素材库中 Packsmithy、Gregor Quendel、
 Eric Matyas、Brylie Christopher Oxley 等署名组均未使用）。三套音景均可独立开关、独立音量并任意混音。
