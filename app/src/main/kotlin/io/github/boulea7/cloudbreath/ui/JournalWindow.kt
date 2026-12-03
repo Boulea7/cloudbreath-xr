@@ -67,9 +67,52 @@ const val CLOUDBREATH_JOURNAL_ID: String = "cloudbreath_journal"
 @Composable
 fun JournalWindow(controller: CloudbreathController) {
     val copy = CloudbreathStrings.forLocale(controller.settings.locale)
+    val navigator = LocalSpatialNavigator.current
+
+    fun closeJournal() {
+        runCatching {
+            navigator.closeWindowContainer(CLOUDBREATH_JOURNAL_ID, CLOUDBREATH_JOURNAL_ID)
+        }
+        controller.markJournalClosed()
+    }
+
+    // Let the activity-level back chain close this window too.
+    DisposableEffect(navigator) {
+        controller.registerJournalCloser { closeJournal() }
+        onDispose {
+            controller.registerJournalCloser(null)
+            // Also covers closure via the system window affordance.
+            controller.markJournalClosed()
+        }
+    }
+
+    // The exact window content tree is extracted as [JournalWindowContent] so
+    // the JVM Roborazzi screenshot tests render the real calendar window
+    // without the Spatial-only navigator local / WindowContainer host.
+    JournalWindowContent(
+        controller = controller,
+        copy = copy,
+        onClose = ::closeJournal,
+    )
+}
+
+/**
+ * The renderable 2D content of the independent check-in journal window: four
+ * headline metrics, the Monday-first 6x7 check-in calendar with five
+ * cloud-blue intensity tiers + check marks + today ring, and the bounded
+ * recent-records list. It contains no Spatial SDK host APIs (no navigator /
+ * WindowContainer), so the JVM screenshot tests render this exact tree with
+ * sample consecutive check-in data.
+ */
+@Composable
+internal fun JournalWindowContent(
+    controller: CloudbreathController,
+    copy: CloudbreathCopy,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val ts = controller.settings.textScale
     val opaque = controller.settings.reduceTransparency
-    val navigator = LocalSpatialNavigator.current
 
     val view = controller.journalView
     val calendar = remember { CloudbreathCalendar() }
@@ -90,25 +133,8 @@ fun JournalWindow(controller: CloudbreathController) {
     }
     val stats = view.stats
 
-    fun closeJournal() {
-        runCatching {
-            navigator.closeWindowContainer(CLOUDBREATH_JOURNAL_ID, CLOUDBREATH_JOURNAL_ID)
-        }
-        controller.markJournalClosed()
-    }
-
-    // Let the activity-level back chain close this window too.
-    DisposableEffect(navigator) {
-        controller.registerJournalCloser { closeJournal() }
-        onDispose {
-            controller.registerJournalCloser(null)
-            // Also covers closure via the system window affordance.
-            controller.markJournalClosed()
-        }
-    }
-
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxSize()
             .onPreviewKeyEvent { event ->
                 val native = event.nativeKeyEvent
@@ -117,7 +143,7 @@ fun JournalWindow(controller: CloudbreathController) {
                 if (native.repeatCount != 0) return@onPreviewKeyEvent false
                 when (native.keyCode) {
                     AndroidKeyEvent.KEYCODE_ESCAPE, AndroidKeyEvent.KEYCODE_C -> {
-                        closeJournal()
+                        onClose()
                         true
                     }
                     else -> false
@@ -162,7 +188,7 @@ fun JournalWindow(controller: CloudbreathController) {
                     )
                 }
                 Button(
-                    onClick = { closeJournal() },
+                    onClick = onClose,
                     modifier = Modifier.spatialHitTarget(),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = CloudbreathTokens.AccentSurface,

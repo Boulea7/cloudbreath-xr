@@ -44,6 +44,13 @@ fun SettingsSubwindowContent(
     controller: CloudbreathController,
     copy: CloudbreathCopy,
     onClose: () -> Unit,
+    /**
+     * Initial scroll offset in pixels for the bounded scroll column. Production
+     * always uses the default (top); the JVM store screenshot passes a large
+     * value to frame the three-channel soundscape mix instead of the language
+     * rows above the fold.
+     */
+    initialScrollY: Int = 0,
 ) {
     val settings = controller.settings
     val ts = settings.textScale
@@ -91,7 +98,7 @@ fun SettingsSubwindowContent(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState()),
+                .verticalScroll(rememberScrollState(initial = initialScrollY)),
             verticalArrangement = Arrangement.spacedBy(CloudbreathTokens.GapMin),
         ) {
             // Language -------------------------------------------------------

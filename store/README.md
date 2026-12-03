@@ -85,13 +85,91 @@ The script uses the bundled OFL font `../tools/fonts/NotoSansSC-VF.ttf`
 renders deterministically offline. Outputs are re-encoded below the 5 MiB limit
 and checked for exact pixel dimensions.
 
+## Regenerate the JVM-rendered real Compose screens (`store/screens/`)
+
+The five `store/screens/real-*.png` images are **real Compose UI rendered on
+the JVM**, not mock artwork and not hierarchy diagrams. The screenshot tests
+live in `../app/src/test/kotlin/io/github/boulea7/cloudbreath/screenshot/`
+(`StoreScreenScreenshotTest` + `StoreScreenFixtures`) and use:
+
+- **Roborazzi 1.49.0** + **roborazzi-compose 1.49.0** to host and rasterize
+  the real Compose trees;
+- **Robolectric 4.18.1** with `app/src/test/resources/robolectric.properties`
+  set to `graphicsMode=NATIVE` (the real Skia-backed graphics runtime — without
+  it Roborazzi silently outputs its hierarchy-dump visualization);
+- **androidx.test:core 1.6.1**;
+- all four are `testImplementation` only and never reach the debug/release APK.
+
+Roborazzi 1.8x was deliberately rejected: its Kotlin 2.3 metadata is
+unreadable by this repo's Kotlin 2.1.20 compiler. The Test tasks open the JDK
+21 modules Robolectric reflects on (`java.base/java.io`,
+`java.base/java.lang`, `java.base/java.util` via `--add-opens`) and
+`testOptions.unitTests.isIncludeAndroidResources = true` gives the tests the
+merged manifest/resources. PNG dimensions are asserted by parsing the IHDR
+chunk (BitmapFactory trips Robolectric's FileDescriptor interceptor on JDK 21).
+
+The tests render the extracted inner content composables — `BreathStagePanel`
+(the exact `MainPlanarWindow` panel tree: top bar, 440dp config panel, cloud
+stage, phase/countdown, progress and CTA), `SettingsSubwindowContent` (the
+360dp-wide right Subwindow, scrolled to the three-channel soundscape mix) and
+`JournalWindowContent` (the independent `cloudbreath_journal` 720x820dp
+window). The Spatial-only hosts (`DefaultWindowContainer` / `WindowContainer`,
+the `Subwindow` wrapper, the `Augment` status pill ornament,
+`LocalSpatialNavigator` / haptic / audio CompositionLocals and the frame pump)
+are not rendered; the production call sites and behavior are unchanged and the
+extracted composables are the same trees inside the panels. Sample state is
+built through the app's own `CloudbreathController` / `BreathSession` /
+`BreathTimeline` / `JournalRepository` / `JournalStats` pipeline with an
+injected clock and in-memory repository (no Android Context, no disk); every
+action callback is an empty lambda. The journal fixture runs 22 real sessions
+across 12 consecutive days ending today (metrics 12 streak / 137 minutes /
+22 sessions / 4 December days), spanning calendar intensity tiers 1–4.
+
+```sh
+# First resolution needs the network once (the versions are already in the
+# local Gradle cache from the sibling lamp-letters-xr pilot); afterwards add
+# --offline. JDK 21 is required for Robolectric 4.18 on this machine.
+JAVA_HOME=$HOME/.local/share/mise/installs/java/temurin-21 \
+ANDROID_HOME=$HOME/Library/Android/sdk \
+  ./gradlew --no-daemon :app:recordStoreScreens
+
+# Equivalent full verification (also runs the 93 pure-JVM domain tests plus
+# the 5 screenshot tests = 98 tests); screenshot PNGs then land under
+# app/build/store-screens/ instead of the tracked store/screens/.
+JAVA_HOME=$HOME/.local/share/mise/installs/java/temurin-21 \
+ANDROID_HOME=$HOME/Library/Android/sdk \
+  ./gradlew --offline assembleDebug testDebugUnitTest
+```
+
+The committed renders (xhdpi density 2.0, so dp panel sizes map to 2× pixels):
+
+| File | Size (px) | Panel size from code | Screen |
+| --- | --- | --- | --- |
+| `store/screens/real-stage-ready-zh.png` | 2240×1360 | 1120×680dp (`AndroidManifest` `pico.spatial.windowcontainer.defaultsize=1120x680`; `CloudbreathTokens.MainWindowWidth/Height`) | Breathing main stage, first-launch READY, Chinese defaults (Resonant mode, Rain 40%) |
+| `store/screens/real-stage-inhale-zh.png` | 2240×1360 | 1120×680dp | Same stage driven 2.8 s into the 4-7-8 inhale: 吸气 + countdown 2, expanded cloud, locked config, 剩余 04:58, 暂停/结束 |
+| `store/screens/real-settings-soundscape-zh.png` | 720×1360 | 360×680dp (`CloudbreathTokens.SubwindowWidth=360`, `heightIn(max=680)`) | Settings Subwindow scrolled to 音景混音: Rain 45% / Forest birds 60% / Wind 35% with toggles and sliders |
+| `store/screens/real-journal-calendar-zh.png` | 1440×1640 | 720×820dp (`Main.kt` `WindowContainerSize(720, 820)`; `CloudbreathTokens.JournalWidth/Height`) | Check-in calendar second window: 12-day streak, 137 minutes, 22 sessions, month grid with tiers/checks/today ring |
+| `store/screens/real-stage-ready-en.png` | 2240×1360 | 1120×680dp | Main stage in English locale (Journal / Settings / Rhythm / Soundscape / Start) |
+
+These PNGs can be fed to the poster pipeline as a real-screen override, e.g.
+`.venv/bin/python tools/make_poster.py --screenshot store/screens/real-stage-ready-zh.png`
+(the script cover-fits the image into its glass frame). The committed
+`poster-2560x1440.jpg` / `detail-1.jpg` / `square-poster-1024.jpg` are still
+the script-rendered brand mocks until `tools/make_poster.py` is wired to
+composite these renders directly (the lamp-letters-xr commit 9bc5631 is the
+reference for that wiring).
+
 ## Before submission
 
-1. The committed `detail-1.jpg` is a script-rendered Cloudbreath mock. Replace
-   it (and add `detail-2.jpg` … `detail-7.jpg` as needed) with real headset
-   screenshots at 2560×1440 — recommended narrative order: hook frame → core
-   breathing flow (cloud + phase + countdown) → soundscape mix / settings →
-   check-in calendar second window → completion panel → art/brand.
+1. The committed `detail-1.jpg` is a script-rendered Cloudbreath mock. The
+   JVM-rendered real screens in `store/screens/real-*.png` (see the
+   regeneration section above) are the reproducible replacement source; wire
+   `tools/make_poster.py` to composite them into `detail-1.jpg` …
+   `detail-7.jpg` / the poster, or replace them with real headset captures at
+   2560×1440 when a PICO Space Pro is available — recommended narrative
+   order: hook frame → core breathing flow (cloud + phase + countdown) →
+   soundscape mix / settings → check-in calendar second window →
+   completion panel → art/brand.
 2. Re-run the cloud source / icon / poster scripts after changing the brand
    accent or name.
 3. Run `python3 -I tools/vibelab_check.py` from the repo root to validate the

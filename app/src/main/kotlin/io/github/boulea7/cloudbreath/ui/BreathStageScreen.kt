@@ -101,7 +101,6 @@ fun BreathStageScreen(controller: CloudbreathController) {
     val settings = controller.settings
     val ts = settings.textScale
     val opaque = settings.reduceTransparency
-    val reduceMotion = settings.reduceMotion
     val status = controller.sessionStatus
     val frame = controller.frame
 
@@ -152,12 +151,6 @@ fun BreathStageScreen(controller: CloudbreathController) {
         controller.toggleSession()
     }
 
-    val phaseLabel = phaseLabel(copy, frame?.phase)
-    val cloudA11y = when (status) {
-        SessionStatus.RUNNING -> copy.cloudA11yRunning(phaseLabel)
-        SessionStatus.PAUSED -> copy.cloudA11yPaused
-        else -> copy.cloudA11yStart
-    }
     val augmentStatus = when (status) {
         SessionStatus.READY -> copy.augmentReady
         SessionStatus.RUNNING -> copy.augmentRunning(CloudbreathTime.formatMmSs(frame?.sessionRemainingMs ?: 0L))
@@ -240,79 +233,25 @@ fun BreathStageScreen(controller: CloudbreathController) {
                 true
             },
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(CloudbreathTokens.WindowPadding)
-                .cloudGlassSurface(
-                    shape = RoundedCornerShape(CloudbreathTokens.RadiusWindow),
-                    fill = CloudbreathTokens.GlassWindow,
-                    opaque = opaque,
-                )
-                // Slightly tighter inner padding than the 24dp outer frame margin
-                // so the 1120x680 first screen keeps the config essentials visible.
-                .padding(CloudbreathTokens.PanelPadding),
-            verticalArrangement = Arrangement.spacedBy(CloudbreathTokens.GapMin),
-        ) {
-            TopBar(
-                copy = copy,
-                textScale = ts,
-                onOpenJournal = ::openJournal,
-                onToggleLocale = {
-                    commitFeedback()
-                    controller.toggleLocale()
-                },
-                onOpenSettings = ::openSettings,
-            )
-
-            controller.recoveryNoticeKey?.let { key ->
-                RecoveryBanner(
-                    key = key,
-                    copy = copy,
-                    textScale = ts,
-                    onDismiss = { controller.dismissRecoveryNotice() },
-                )
-            }
-
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(CloudbreathTokens.SectionGap),
-            ) {
-                ConfigPanel(
-                    controller = controller,
-                    copy = copy,
-                    textScale = ts,
-                    opaque = opaque,
-                    locked = status == SessionStatus.RUNNING || status == SessionStatus.PAUSED,
-                    onConfigCommit = ::commitFeedback,
-                    modifier = Modifier
-                        .width(440.dp)
-                        .fillMaxHeight(),
-                )
-
-                StagePanel(
-                    controller = controller,
-                    copy = copy,
-                    textScale = ts,
-                    opaque = opaque,
-                    reduceMotion = reduceMotion,
-                    status = status,
-                    frame = frame,
-                    phaseLabel = phaseLabel,
-                    cloudA11y = cloudA11y,
-                    onCloudToggle = ::toggleSession,
-                    onEnd = {
-                        commitFeedback()
-                        controller.requestEnd()
-                    },
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight(),
-                )
-            }
-        }
+        // The exact window content tree is extracted as [BreathStagePanel] so
+        // the JVM Roborazzi screenshot tests render the real panel without the
+        // Spatial-only Augment/Subwindow/navigator hosts.
+        BreathStagePanel(
+            controller = controller,
+            copy = copy,
+            onOpenJournal = ::openJournal,
+            onToggleLocale = {
+                commitFeedback()
+                controller.toggleLocale()
+            },
+            onOpenSettings = ::openSettings,
+            onCloudToggle = ::toggleSession,
+            onEnd = {
+                commitFeedback()
+                controller.requestEnd()
+            },
+            onConfigCommit = ::commitFeedback,
+        )
 
         // Bottom Augment glass capsule: status + quick language switch only.
         Augment(
@@ -323,42 +262,19 @@ fun BreathStageScreen(controller: CloudbreathController) {
             cornerRadius = CloudbreathTokens.RadiusPill,
             enableMaterialBackground = !opaque,
         ) {
-            Row(
-                modifier = Modifier
-                    .cloudGlassSurface(
-                        shape = RoundedCornerShape(CloudbreathTokens.RadiusPill),
-                        fill = CloudbreathTokens.GlassPill,
-                        opaque = opaque,
-                    )
-                    .padding(horizontal = 20.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(CloudbreathTokens.GapMin),
-            ) {
-                Text(
-                    text = augmentStatus,
-                    fontSize = CloudbreathTokens.scaled(CloudbreathTokens.MetaSize, ts),
-                    fontWeight = CloudbreathTokens.BodyWeight,
-                    color = CloudbreathTokens.TextSecondary,
-                    maxLines = 1,
-                )
-                Button(
-                    onClick = {
-                        commitFeedback()
-                        controller.toggleLocale()
-                    },
-                    modifier = Modifier.spatialHitTarget(),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = CloudbreathTokens.AccentSurface,
-                        contentColor = CloudbreathTokens.TextOnAccent,
-                    ),
-                ) {
-                    Text(
-                        text = copy.languageShortOther,
-                        fontSize = CloudbreathTokens.scaled(CloudbreathTokens.MetaSize, ts),
-                        fontWeight = CloudbreathTokens.StrongWeight,
-                    )
-                }
-            }
+            // The pill tree is extracted as [BreathStatusPill] so the JVM
+            // screenshot tests can render the real Augment content as an
+            // ordinary bottom overlay without the Spatial ornament host.
+            BreathStatusPill(
+                statusText = augmentStatus,
+                localeShort = copy.languageShortOther,
+                textScale = ts,
+                opaque = opaque,
+                onToggleLocale = {
+                    commitFeedback()
+                    controller.toggleLocale()
+                },
+            )
         }
 
         // Modal cards + settings Subwindow (back priority is in the controller).
@@ -425,6 +341,163 @@ fun BreathStageScreen(controller: CloudbreathController) {
                     },
                 )
             }
+        }
+    }
+}
+
+/**
+ * The renderable 2D content of the main breathing window inside the Spatial
+ * panel: the glass window frame with the top brand/action bar, the left
+ * 440dp configuration panel (rhythm / duration / soundscape) and the central
+ * cloud stage with phase text, countdown, progress and the primary controls.
+ *
+ * This tree contains no Spatial SDK panel/scene APIs (no `Augment` /
+ * `Subwindow` / navigator / haptic locals / frame pump), so it is the exact
+ * composable rendered by the JVM Roborazzi screenshot tests with sample
+ * state. The real [BreathStageScreen] hosts it inside the Spatial
+ * `DefaultWindowContainer`, adds the engine frame loop / feedback and wraps
+ * the status pill in the native [Augment] ornament plus the modal and
+ * settings Subwindow layers.
+ */
+@Composable
+internal fun BreathStagePanel(
+    controller: CloudbreathController,
+    copy: CloudbreathCopy,
+    onOpenJournal: () -> Unit,
+    onToggleLocale: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onCloudToggle: () -> Unit,
+    onEnd: () -> Unit,
+    onConfigCommit: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val settings = controller.settings
+    val ts = settings.textScale
+    val opaque = settings.reduceTransparency
+    val reduceMotion = settings.reduceMotion
+    val status = controller.sessionStatus
+    val frame = controller.frame
+    val phaseLabel = phaseLabel(copy, frame?.phase)
+    val cloudA11y = when (status) {
+        SessionStatus.RUNNING -> copy.cloudA11yRunning(phaseLabel)
+        SessionStatus.PAUSED -> copy.cloudA11yPaused
+        else -> copy.cloudA11yStart
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(CloudbreathTokens.WindowPadding)
+            .cloudGlassSurface(
+                shape = RoundedCornerShape(CloudbreathTokens.RadiusWindow),
+                fill = CloudbreathTokens.GlassWindow,
+                opaque = opaque,
+            )
+            // Slightly tighter inner padding than the 24dp outer frame margin
+            // so the 1120x680 first screen keeps the config essentials visible.
+            .padding(CloudbreathTokens.PanelPadding),
+        verticalArrangement = Arrangement.spacedBy(CloudbreathTokens.GapMin),
+    ) {
+        TopBar(
+            copy = copy,
+            textScale = ts,
+            onOpenJournal = onOpenJournal,
+            onToggleLocale = onToggleLocale,
+            onOpenSettings = onOpenSettings,
+        )
+
+        controller.recoveryNoticeKey?.let { key ->
+            RecoveryBanner(
+                key = key,
+                copy = copy,
+                textScale = ts,
+                onDismiss = { controller.dismissRecoveryNotice() },
+            )
+        }
+
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(CloudbreathTokens.SectionGap),
+        ) {
+            ConfigPanel(
+                controller = controller,
+                copy = copy,
+                textScale = ts,
+                opaque = opaque,
+                locked = status == SessionStatus.RUNNING || status == SessionStatus.PAUSED,
+                onConfigCommit = onConfigCommit,
+                modifier = Modifier
+                    .width(440.dp)
+                    .fillMaxHeight(),
+            )
+
+            StagePanel(
+                controller = controller,
+                copy = copy,
+                textScale = ts,
+                opaque = opaque,
+                reduceMotion = reduceMotion,
+                status = status,
+                frame = frame,
+                phaseLabel = phaseLabel,
+                cloudA11y = cloudA11y,
+                onCloudToggle = onCloudToggle,
+                onEnd = onEnd,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight(),
+            )
+        }
+    }
+}
+
+/**
+ * The bottom Augment status pill content (status line + quick locale switch),
+ * extracted from the Spatial [Augment] host so the JVM screenshot tests can
+ * render the same tree as an ordinary bottom-aligned overlay.
+ */
+@Composable
+internal fun BreathStatusPill(
+    statusText: String,
+    localeShort: String,
+    textScale: Float,
+    opaque: Boolean,
+    onToggleLocale: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .cloudGlassSurface(
+                shape = RoundedCornerShape(CloudbreathTokens.RadiusPill),
+                fill = CloudbreathTokens.GlassPill,
+                opaque = opaque,
+            )
+            .padding(horizontal = 20.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(CloudbreathTokens.GapMin),
+    ) {
+        Text(
+            text = statusText,
+            fontSize = CloudbreathTokens.scaled(CloudbreathTokens.MetaSize, textScale),
+            fontWeight = CloudbreathTokens.BodyWeight,
+            color = CloudbreathTokens.TextSecondary,
+            maxLines = 1,
+        )
+        Button(
+            onClick = onToggleLocale,
+            modifier = Modifier.spatialHitTarget(),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = CloudbreathTokens.AccentSurface,
+                contentColor = CloudbreathTokens.TextOnAccent,
+            ),
+        ) {
+            Text(
+                text = localeShort,
+                fontSize = CloudbreathTokens.scaled(CloudbreathTokens.MetaSize, textScale),
+                fontWeight = CloudbreathTokens.StrongWeight,
+            )
         }
     }
 }
