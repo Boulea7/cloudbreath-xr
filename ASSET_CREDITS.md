@@ -6,9 +6,19 @@
 
 CC0 无法定署名义务；按素材库 `CATALOG.md` 的建议，在此逐条致谢作者与来源。
 本仓库代码以 [MIT License](LICENSE) 发布；应用内图标（云品牌标、日历、雨滴、鸟鸣、风等）为仓库内
-原创单色矢量（`app/src/main/kotlin/io/github/boulea7/cloudbreath/ui/CloudIcons.kt`），
-启动器三层图标与 `store/` 物料由 `tools/make_icon.py` 基于仓库内原创源图
-`store/source/icon-source-1024.png` 生成。
+原创单色矢量（`app/src/main/kotlin/io/github/boulea7/cloudbreath/ui/CloudIcons.kt`）。
+启动器与商店图标管线全部基于同一个原创云标：`tools/make_cloud_source.py` 把
+`CloudbreathIcons.CloudBrand` 的贝塞尔路径栅格化为 1024×1024 透明源图
+`store/source/icon-source-1024.png`（云蓝渐变 + 柔光晕）；随后
+`tools/make_icon.py --accent '#4A63E8'` 由该源图生成 `store/icon-1024.jpg`、
+`app/src/main/res/mipmap-xxxhdpi/ic_spatial_launcher.png`、R1001 三层图标
+（`drawable/icon_3d_layer_{0,1,2}.png`）、SDF 深度掩码与 `values/drawables_3d.xml`，
+并通过 `tools/make_icon.py --check` 的内切圆 alpha=255 红线校验。
+`store/poster-2560x1440.jpg`、`store/detail-1.jpg`、`store/square-poster-1024.jpg`
+由 `tools/make_poster.py` 用同一云形与内置 OFL 字体
+（`tools/fonts/NotoSansSC-VF.ttf`，Noto Sans SC，SIL OFL 1.1）渲染的 Cloudbreath
+界面 mock 与生成的云图标产出；提交前 `detail-1.jpg` 应替换为真机截图（见
+`store/README.md`）。上述脚本与生成图均不包含 vibelab-starter 的 Hello Space 占位标。
 
 **未复制任何 CC-BY / OGA-BY 等带署名义务的文件**（素材库中 Packsmithy、Gregor Quendel、
 Eric Matyas、Brylie Christopher Oxley 等署名组均未使用）。三套音景均可独立开关、独立音量并任意混音。

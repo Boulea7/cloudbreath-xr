@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""VibeLab Starter store-material pipeline.
+"""Cloudbreath store-material pipeline.
 
 Produces the PICO Vibe Lab / Space Program marketing images from a screenshot and
 the bundled SIL-OFL Noto Sans SC font (no network, no Node):
@@ -9,9 +9,12 @@ the bundled SIL-OFL Noto Sans SC font (no network, no Node):
   store/square-poster-1024.jpg      Space Program square poster, 1024x1024 JPG <= 5 MiB
 
 Pass a real headset screenshot with --screenshot (any size; it is cover-fitted into
-the glass frame). Without --screenshot the script renders a clean mock of the Hello
-Space two-window UI so the committed template ships spec-valid placeholder material;
-replace it with a real capture before your own submission.
+the glass frame). Without --screenshot the script renders a clean Cloudbreath mock
+of the breathing stage (rhythm cards, duration segments, soundscape picker and
+the glowing cloud) plus the independent check-in journal calendar window, using
+the same cloud silhouette as ``tools/make_cloud_source.py`` /
+``CloudbreathIcons.CloudBrand``. The mock is brand-correct artwork; replace
+detail-1.jpg with real headset captures before final submission.
 
 Requirements: Pillow. Install into a virtualenv (recommended on Homebrew/uv
 Python, which is PEP 668 externally managed):
@@ -21,8 +24,9 @@ on a Python that allows user installs.
 
 Examples:
   python3 tools/make_poster.py
-  python3 tools/make_poster.py --screenshot store/source/hello-space-capture.png \
-      --title "我的空间应用" --title-en "My Spatial App"
+  python3 tools/make_poster.py --screenshot store/source/cloudbreath-stage.png \
+      --title "云息" --title-en "Cloudbreath" \
+      --subtitle "三种呼吸节律 · CC0 音景混音 · 打卡日历，完全离线"
 """
 
 from __future__ import annotations
@@ -258,98 +262,395 @@ def rounded_frame(
 
 
 # --------------------------------------------------------------------------- #
-# Built-in mock of the Hello Space two-window UI (placeholder screenshot)
+# Built-in Cloudbreath mock: breathing stage + config panel + journal calendar
 # --------------------------------------------------------------------------- #
 
+# CloudBrand silhouette in the 24x24 Compose viewport (mirrors
+# tools/make_cloud_source.py / CloudbreathIcons.CloudBrand).
+_CLOUD_PATH: list[tuple[str, tuple[float, ...]]] = [
+    ("M", (6.5, 18.5)),
+    ("C", (3.9, 18.5, 2.0, 16.5, 2.0, 14.1)),
+    ("C", (2.0, 11.9, 3.7, 10.1, 5.9, 9.8)),
+    ("C", (6.6, 7.1, 8.9, 5.2, 11.7, 5.2)),
+    ("C", (14.6, 5.2, 17.0, 7.4, 17.4, 10.2)),
+    ("C", (19.6, 10.5, 21.5, 12.2, 21.5, 14.4)),
+    ("C", (21.5, 16.7, 19.7, 18.5, 17.4, 18.5)),
+    ("Z", ()),
+]
+
+
+def _cloud_polygon(cx: float, cy: float, width: float, steps: int = 24) -> list[tuple[float, float]]:
+    """Flatten the CloudBrand path into a pixel polygon centred at (cx, cy)."""
+    scale = width / (21.5 - 2.0)
+    off_x = cx - (2.0 + 21.5) / 2.0 * scale
+    off_y = cy - (5.2 + 18.5) / 2.0 * scale
+    polygon: list[tuple[float, float]] = []
+    current = (0.0, 0.0)
+    for op, args in _CLOUD_PATH:
+        if op == "M":
+            current = (args[0], args[1])
+            polygon.append((current[0] * scale + off_x, current[1] * scale + off_y))
+        elif op == "C":
+            c1 = (args[0], args[1])
+            c2 = (args[2], args[3])
+            end = (args[4], args[5])
+            p0 = current
+            for i in range(1, steps + 1):
+                t = i / steps
+                mt = 1.0 - t
+                x = mt**3 * p0[0] + 3 * mt**2 * t * c1[0] + 3 * mt * t**2 * c2[0] + t**3 * end[0]
+                y = mt**3 * p0[1] + 3 * mt**2 * t * c1[1] + 3 * mt * t**2 * c2[1] + t**3 * end[1]
+                polygon.append((x * scale + off_x, y * scale + off_y))
+            current = end
+    return polygon
+
+
+def draw_cloud_mark(
+    draw: ImageDraw.ImageDraw,
+    cx: float,
+    cy: float,
+    width: float,
+    fill: tuple[int, int, int, int],
+    outline: tuple[int, int, int, int] | None = None,
+    outline_width: int = 2,
+) -> None:
+    polygon = _cloud_polygon(cx, cy, width)
+    draw.polygon(polygon, fill=fill)
+    if outline is not None:
+        draw.line(polygon + [polygon[0]], fill=outline, width=outline_width, joint="curve")
+
+
 def render_mock_screenshot(w: int, h: int, font_path: Path | None = None) -> Image.Image:
-    """Clean side-by-side mock of the Hello Space main window + second window."""
-    img = gradient_bg((w, h), (252, 253, 255), (238, 244, 255)).convert("RGBA")
+    """Clean Cloudbreath mock: main breathing stage/config + journal calendar window."""
+    img = gradient_bg((w, h), (252, 253, 255), (236, 243, 255)).convert("RGBA")
     d = ImageDraw.Draw(img)
     s = h / 900.0  # proportional scale against the reference 900 px height
 
     def f(size: int, weight: int = 700) -> ImageFont.FreeTypeFont:
         return load_font(max(12, int(size * s)), weight, font_path)
 
-    p = int(42 * s)
+    def sp(v: float) -> int:
+        return max(1, int(round(v * s)))
+
+    p = sp(42)
 
     def card(box: tuple[int, int, int, int], radius: int, fill=(255, 255, 255, 252),
              outline=(214, 226, 250, 255), width: int = 2) -> None:
-        # Soft shadow.
         sh = Image.new("RGBA", img.size, (0, 0, 0, 0))
         sd = ImageDraw.Draw(sh)
         sd.rounded_rectangle(
-            (box[0], box[1] + int(18 * s), box[2], box[3] + int(18 * s)),
+            (box[0], box[1] + sp(18), box[2], box[3] + sp(18)),
             radius=radius, fill=(31, 36, 48, 70),
         )
-        sh = sh.filter(ImageFilter.GaussianBlur(int(22 * s)))
+        sh = sh.filter(ImageFilter.GaussianBlur(sp(22)))
         img.alpha_composite(sh)
         d.rounded_rectangle(box, radius=radius, fill=fill,
-                            outline=outline, width=max(1, int(width * s)))
+                            outline=outline, width=max(1, sp(width)))
 
-    # ---- Main window (left, ~64% width) ----
-    main_box = (p, p, int(w * 0.635), h - p)
+    def centered_text(text: str, cx: float, y: float, font, fill) -> None:
+        tw = text_width(d, text, font)
+        d.text((cx - tw / 2, y), text=text, font=font, fill=fill)
+
+    def pill_text(box: tuple[int, int, int, int], text: str, font, fill, text_fill) -> None:
+        rounded_pill(d, box, fill=fill, radius=(box[3] - box[1]) // 2)
+        tw = text_width(d, text, font)
+        th = font.size
+        d.text(((box[0] + box[2] - tw) / 2, (box[1] + box[3] - th) / 2 - sp(2)),
+               text=text, font=font, fill=text_fill)
+
+    # ---- Main window (left, ~62.5% width): config + breathing stage -------
+    main_box = (p, p, int(w * 0.625), h - p)
     mx0, my0, mx1, my1 = main_box
-    card(main_box, int(34 * s))
+    card(main_box, sp(34))
 
-    # Chrome dots + title.
-    dot_y = my0 + int(36 * s)
-    for i, color in enumerate(((255, 95, 86), (255, 189, 46), (39, 201, 63))):
-        dx = mx0 + int(36 * s) + i * int(42 * s)
-        dr = int(11 * s)
-        d.ellipse((dx - dr, dot_y - dr, dx + dr, dot_y + dr), fill=color)
-    d.text((mx0 + int(180 * s), dot_y - int(19 * s)),
-           "Hello Space · 你好，空间", font=f(26, 600), fill=INK_MUTED)
+    # Top bar: cloud brand + wordmark + three action pills.
+    top_y = my0 + sp(40)
+    draw_cloud_mark(d, mx0 + sp(58), top_y + sp(16), sp(46), ACCENT + (255,))
+    d.text((mx0 + sp(104), top_y - sp(16)), "云息 Cloudbreath", font=f(27, 700), fill=INK)
+    top_actions = ["设置", "EN", "打卡日历"]
+    ax = mx1 - sp(34)
+    for label in top_actions:
+        af = f(18, 600)
+        aw = int(text_width(d, label, af)) + sp(36)
+        ah = sp(44)
+        box = (ax - aw, top_y - sp(4), ax, top_y - sp(4) + ah)
+        rounded_pill(d, box, fill=(255, 255, 255, 245), outline=(214, 226, 250, 255),
+                     width=max(1, sp(2)), radius=ah // 2)
+        d.text((box[0] + sp(18), box[1] + sp(8)), label, font=af, fill=INK)
+        ax = box[0] - sp(12)
 
-    inner_x = mx0 + int(44 * s)
-    inner_w = mx1 - mx0 - int(88 * s)
-    cy = my0 + int(128 * s)
-    d.text((inner_x, cy), "你好，空间", font=f(82, 700), fill=INK)
-    cy += int(108 * s)
-    cy_end = draw_text_block(
-        d, "最小高质量 PICO Spatial Compose 模板：主窗口与独立第二窗口实时同步。",
-        (inner_x, cy), f(29, 400), INK_SECONDARY, max_width=inner_w, line_gap=int(10 * s),
-    )
-    cy = cy_end + int(40 * s)
+    inner_x = mx0 + sp(40)
+    inner_right = mx1 - sp(40)
+    content_top = my0 + sp(118)
+    cfg_w = int((inner_right - inner_x) * 0.40)
+    stage_x0 = inner_x + cfg_w + sp(28)
+    stage_cx = (stage_x0 + inner_right) / 2
 
-    # Counter card with number and CTA.
-    counter_h = int(236 * s)
-    counter_box = (inner_x, cy, mx1 - int(44 * s), cy + counter_h)
-    d.rounded_rectangle(counter_box, radius=int(26 * s), fill=(242, 245, 250, 255),
-                        outline=(222, 230, 246, 255), width=max(1, int(2 * s)))
-    d.text((counter_box[0] + int(34 * s), counter_box[1] + int(26 * s)),
-           "本次问候计数", font=f(29, 600), fill=INK_SECONDARY)
-    d.text((counter_box[0] + int(30 * s), counter_box[1] + int(66 * s)),
-           "3", font=f(104, 700), fill=ACCENT)
-    btn_font = f(32, 700)
-    btn_text = "打个招呼 +1"
-    btn_w = int(text_width(d, btn_text, btn_font)) + int(88 * s)
-    btn_h = int(92 * s)
-    btn_box = (counter_box[2] - btn_w - int(30 * s),
-               counter_box[1] + (counter_h - btn_h) // 2,
-               counter_box[2] - int(30 * s),
-               counter_box[1] + (counter_h + btn_h) // 2)
-    rounded_pill(d, btn_box, fill=ACCENT, radius=btn_h // 2)
-    d.text((btn_box[0] + int(44 * s), btn_box[1] + int(22 * s)),
-           btn_text, font=btn_font, fill=WHITE)
+    # Config column: rhythm cards.
+    y = content_top
+    d.text((inner_x, y), "节律", font=f(20, 700), fill=INK)
+    y += sp(34)
+    modes = [
+        ("4-7-8 呼吸", "吸 4 · 屏 7 · 呼 8", True),
+        ("方块呼吸", "吸屏呼屏 4-4-4-4", False),
+        ("共振呼吸", "约每分钟 5.5 次", False),
+    ]
+    card_h = sp(64)
+    for name, sub, selected in modes:
+        box = (inner_x, y, inner_x + cfg_w, y + card_h)
+        if selected:
+            d.rounded_rectangle(box, radius=sp(16), fill=ACCENT + (255,),
+                                outline=ACCENT_DEEP + (255,), width=max(1, sp(2)))
+            name_color = WHITE
+            sub_color = (226, 233, 255)
+        else:
+            d.rounded_rectangle(box, radius=sp(16), fill=(255, 255, 255, 252),
+                                outline=(214, 226, 250, 255), width=max(1, sp(2)))
+            name_color = INK
+            sub_color = INK_MUTED
+        d.text((inner_x + sp(18), y + sp(9)), name, font=f(20, 700), fill=name_color)
+        d.text((inner_x + sp(18), y + sp(37)), sub, font=f(14, 400), fill=sub_color)
+        if selected:
+            ccx, ccy, cr = inner_x + cfg_w - sp(32), y + card_h / 2, sp(13)
+            d.ellipse((ccx - cr, ccy - cr, ccx + cr, ccy + cr), fill=WHITE)
+            d.line((ccx - cr * 0.45, ccy, ccx - cr * 0.1, ccy + cr * 0.4),
+                   fill=ACCENT, width=max(2, sp(3)))
+            d.line((ccx - cr * 0.1, ccy + cr * 0.4, ccx + cr * 0.5, ccy - cr * 0.4),
+                   fill=ACCENT, width=max(2, sp(3)))
+        y += card_h + sp(12)
 
-    # ---- Second window (right, ~33% width, slightly inset vertically) ----
-    comp_box = (int(w * 0.672), p + int(56 * s), w - p, h - p - int(56 * s))
-    cx0, cy0, cx1, cy1 = comp_box
-    card(comp_box, int(30 * s), outline=ACCENT + (130,), width=3)
-    c_inner = cx0 + int(36 * s)
-    c_w = cx1 - cx0 - int(72 * s)
-    d.text((c_inner, cy0 + int(44 * s)), "第二窗口", font=f(42, 700), fill=INK)
-    d.text((c_inner, cy0 + int(112 * s)), "Second window", font=f(26, 600), fill=INK_MUTED)
-    d.text((c_inner, cy0 + int(196 * s)), "3", font=f(104, 700), fill=ACCENT)
-    d.text((c_inner, cy0 + int(330 * s)), "状态实时同步", font=f(27, 400), fill=INK_SECONDARY)
-    close_font = f(28, 700)
-    close_text = "关闭第二窗口"
-    close_w = int(text_width(d, close_text, close_font)) + int(64 * s)
-    close_h = int(76 * s)
-    close_box = (c_inner, cy1 - close_h - int(40 * s), c_inner + close_w, cy1 - int(40 * s))
-    rounded_pill(d, close_box, fill=ACCENT, radius=close_h // 2)
-    d.text((close_box[0] + int(32 * s), close_box[1] + int(17 * s)),
-           close_text, font=close_font, fill=WHITE)
+    y += sp(8)
+    d.text((inner_x, y), "时长", font=f(20, 700), fill=INK)
+    y += sp(34)
+    chip_h = sp(48)
+    durations = ["3 分钟", "5 分钟", "10 分钟"]
+    chip_gap = sp(8)
+    chip_w = (cfg_w - 2 * chip_gap) // 3
+    for i, label in enumerate(durations):
+        bx0 = inner_x + i * (chip_w + chip_gap)
+        box = (bx0, y, bx0 + chip_w, y + chip_h)
+        selected = i == 1
+        rounded_pill(d, box, fill=ACCENT + (255,) if selected else (255, 255, 255, 252),
+                     outline=ACCENT_DEEP + (255,) if selected else (214, 226, 250, 255),
+                     width=max(1, sp(2)), radius=chip_h // 2)
+        pill_text(box, label, f(16, 700), None, WHITE if selected else INK)
+    y += chip_h + sp(18)
+
+    d.text((inner_x, y), "音景", font=f(20, 700), fill=INK)
+    y += sp(34)
+    seg_h = sp(44)
+    segments = ["无", "雨", "鸟鸣", "风"]
+    seg_gap = sp(6)
+    seg_w = (cfg_w - 3 * seg_gap) // 4
+    for i, label in enumerate(segments):
+        bx0 = inner_x + i * (seg_w + seg_gap)
+        box = (bx0, y, bx0 + seg_w, y + seg_h)
+        selected = i == 1
+        rounded_pill(d, box, fill=ACCENT + (255,) if selected else (255, 255, 255, 252),
+                     outline=ACCENT_DEEP + (255,) if selected else (214, 226, 250, 255),
+                     width=max(1, sp(2)), radius=seg_h // 2)
+        pill_text(box, label, f(15, 700), None, WHITE if selected else INK)
+    y += seg_h + sp(12)
+
+    d.text((inner_x, y), "雨音量", font=f(16, 600), fill=INK_SECONDARY)
+    pct = "40%"
+    d.text((inner_x + cfg_w - text_width(d, pct, f(16, 700)), y), pct,
+           font=f(16, 700), fill=INK_MUTED)
+    y += sp(28)
+    track_h = sp(8)
+    d.rounded_rectangle((inner_x, y, inner_x + cfg_w, y + track_h),
+                        radius=track_h // 2, fill=(222, 230, 246, 255))
+    d.rounded_rectangle((inner_x, y, inner_x + int(cfg_w * 0.4), y + track_h),
+                        radius=track_h // 2, fill=ACCENT + (255,))
+    thumb_r = sp(13)
+    tx = inner_x + int(cfg_w * 0.4)
+    d.ellipse((tx - thumb_r, y + track_h / 2 - thumb_r, tx + thumb_r, y + track_h / 2 + thumb_r),
+              fill=WHITE, outline=ACCENT, width=max(2, sp(3)))
+    y += sp(34)
+
+    # Cue toggle row.
+    d.text((inner_x, y + sp(4)), "相位提示音", font=f(16, 400), fill=INK_SECONDARY)
+    sw_w, sw_h = sp(56), sp(30)
+    sw_box = (inner_x + cfg_w - sw_w, y, inner_x + cfg_w, y + sw_h)
+    rounded_pill(d, sw_box, fill=ACCENT + (255,), radius=sw_h // 2)
+    knob_r = sw_h // 2 - sp(3)
+    kx = sw_box[2] - sw_h // 2
+    d.ellipse((kx - knob_r, sw_box[1] + sw_h / 2 - knob_r,
+               kx + knob_r, sw_box[1] + sw_h / 2 + knob_r), fill=WHITE)
+
+    # Stage area: glowing hero cloud + phase + CTA.
+    cloud_w = min(int((inner_right - stage_x0) * 0.66), sp(300))
+    cloud_cy = content_top + sp(150)
+    glow = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    gd = ImageDraw.Draw(glow)
+    gr = cloud_w * 0.72
+    gd.ellipse((stage_cx - gr, cloud_cy - gr * 0.8, stage_cx + gr, cloud_cy + gr * 0.8),
+               fill=ACCENT + (46,))
+    glow = glow.filter(ImageFilter.GaussianBlur(sp(46)))
+    img.alpha_composite(glow)
+    draw_cloud_mark(d, stage_cx, cloud_cy, cloud_w, (255, 255, 255, 255),
+                    outline=(214, 226, 250, 255), outline_width=max(2, sp(3)))
+
+    phase_y = cloud_cy + cloud_w * 0.42
+    phase_font = f(52, 700)
+    count_font = f(68, 700)
+    phase_text = "吸气"
+    count_text = "4"
+    pw = text_width(d, phase_text, phase_font)
+    cw = text_width(d, count_text, count_font)
+    gap = sp(18)
+    total_w = pw + gap + cw
+    px0 = stage_cx - total_w / 2
+    d.text((px0, phase_y), phase_text, font=phase_font, fill=INK)
+    d.text((px0 + pw + gap, phase_y - sp(10)), count_text, font=count_font, fill=ACCENT)
+
+    centered_text("注视云团，捏合开始", stage_cx, phase_y + sp(92), f(22, 400), INK_SECONDARY)
+
+    cta_font = f(28, 700)
+    cta_text = "开始"
+    cta_w = int(text_width(d, cta_text, cta_font)) + sp(110)
+    cta_h = sp(76)
+    cta_box = (int(stage_cx - cta_w / 2), my1 - sp(96), int(stage_cx + cta_w / 2), my1 - sp(96) + cta_h)
+    rounded_pill(d, cta_box, fill=ACCENT + (255,), radius=cta_h // 2)
+    # Play triangle + label.
+    tri_cx = cta_box[0] + sp(44)
+    tri_cy = (cta_box[1] + cta_box[3]) / 2
+    tr = sp(13)
+    d.polygon([(tri_cx - tr * 0.6, tri_cy - tr), (tri_cx - tr * 0.6, tri_cy + tr),
+               (tri_cx + tr, tri_cy)], fill=WHITE)
+    d.text((cta_box[0] + sp(72), cta_box[1] + sp(18)), cta_text, font=cta_font, fill=WHITE)
+
+    # ---- Second window (right): check-in journal calendar ------------------
+    jbox = (int(w * 0.665), p + sp(48), w - p, h - p - sp(48))
+    jx0, jy0, jx1, jy1 = jbox
+    card(jbox, sp(30), outline=ACCENT + (130,), width=3)
+    jx = jx0 + sp(34)
+    jxr = jx1 - sp(34)
+    jy = jy0 + sp(34)
+
+    # Header: calendar glyph + title + close pill.
+    gy = jy + sp(4)
+    d.rounded_rectangle((jx, gy, jx + sp(34), gy + sp(34)), radius=sp(8),
+                        outline=ACCENT, width=max(2, sp(3)))
+    d.line((jx + sp(9), gy, jx + sp(9), gy - sp(7)), fill=ACCENT, width=max(2, sp(3)))
+    d.line((jx + sp(25), gy, jx + sp(25), gy - sp(7)), fill=ACCENT, width=max(2, sp(3)))
+    d.text((jx + sp(50), jy - sp(4)), "打卡日历", font=f(32, 700), fill=INK)
+    close_font = f(20, 700)
+    close_text = "关闭"
+    close_w = int(text_width(d, close_text, close_font)) + sp(44)
+    close_h = sp(46)
+    close_box = (jxr - close_w, jy, jxr, jy + close_h)
+    rounded_pill(d, close_box, fill=ACCENT + (255,), radius=close_h // 2)
+    d.text((close_box[0] + sp(22), close_box[1] + sp(9)), close_text, font=close_font, fill=WHITE)
+    jy += sp(62)
+
+    # Four headline metrics.
+    metrics = [("7", "连续天数"), ("42", "累计分钟"), ("9", "练习次数"), ("5", "本月打卡")]
+    tile_gap = sp(10)
+    tile_w = (jxr - jx - 3 * tile_gap) // 4
+    tile_h = sp(92)
+    for i, (value, label) in enumerate(metrics):
+        tx0 = jx + i * (tile_w + tile_gap)
+        box = (tx0, jy, tx0 + tile_w, jy + tile_h)
+        d.rounded_rectangle(box, radius=sp(16), fill=(255, 255, 255, 235),
+                            outline=(214, 226, 250, 255), width=max(1, sp(2)))
+        vf = f(32, 700)
+        centered_text(value, tx0 + tile_w / 2, jy + sp(12), vf, ACCENT)
+        lf = f(14, 400)
+        centered_text(label, tx0 + tile_w / 2, jy + sp(56), lf, INK_MUTED)
+    jy += tile_h + sp(16)
+
+    # Month navigation.
+    nav_h = sp(44)
+    arrow_box = (jx, jy, jx + nav_h, jy + nav_h)
+    rounded_pill(d, arrow_box, fill=(241, 237, 227, 255), radius=sp(12))
+    d.text((jx + sp(14), jy + sp(6)), "‹", font=f(30, 700), fill=INK)
+    month_text = "2026 年 12 月"
+    centered_text(month_text, (jx + jxr) / 2, jy + sp(6), f(24, 700), INK)
+    arrow_box_r = (jxr - nav_h, jy, jxr, jy + nav_h)
+    rounded_pill(d, arrow_box_r, fill=(241, 237, 227, 255), radius=sp(12))
+    d.text((jxr - nav_h + sp(15), jy + sp(6)), "›", font=f(30, 700), fill=INK)
+    jy += nav_h + sp(14)
+
+    # Weekday header.
+    headers = ["一", "二", "三", "四", "五", "六", "日"]
+    col_w = (jxr - jx) / 7
+    for i, header in enumerate(headers):
+        centered_text(header, jx + col_w * (i + 0.5), jy, f(16, 600), INK_MUTED)
+    jy += sp(28)
+
+    # 6x7 grid with the Cloudbreath five-tier opaque ramp + checks.
+    tier_colors = {
+        1: (0xE4, 0xE6, 0xF6, 255),
+        2: (0xD2, 0xD6, 0xF4, 255),
+        3: (0xB7, 0xBF, 0xF2, 255),
+        4: (0x92, 0xA1, 0xEE, 255),
+    }
+    day_tier = {
+        2: 2, 3: 3, 4: 4, 5: 1, 7: 2, 8: 3, 10: 4, 11: 2, 12: 3, 14: 1,
+        15: 3, 17: 4, 18: 2, 21: 3, 22: 2, 24: 4, 25: 2, 28: 3, 29: 1, 30: 3,
+    }
+    checked_days = set(day_tier)
+    today_day = 4
+    import datetime as _dt
+    first_weekday = _dt.date(2026, 12, 1).weekday()  # Monday=0
+    cell_h = sp(42)
+    grid_top = jy
+    for index in range(42):
+        day_num = index - first_weekday + 1
+        row, col = divmod(index, 7)
+        cx0 = jx + col * col_w + sp(2)
+        cy0 = grid_top + row * cell_h + sp(2)
+        cw = col_w - sp(4)
+        ch = cell_h - sp(4)
+        box = (cx0, cy0, cx0 + cw, cy0 + ch)
+        in_month = 1 <= day_num <= 31
+        if in_month:
+            tier = day_tier.get(day_num, 0)
+            if tier > 0:
+                d.rounded_rectangle(box, radius=sp(10), fill=tier_colors[tier])
+            if day_num == today_day:
+                d.rounded_rectangle(box, radius=sp(10), outline=ACCENT, width=max(2, sp(2)))
+            num_font = f(15, 700 if day_num == today_day else 400)
+            num_color = INK
+            centered_text(str(day_num), cx0 + cw / 2, cy0 + sp(2), num_font, num_color)
+            if day_num in checked_days:
+                ck_cx = cx0 + cw / 2
+                ck_cy = cy0 + ch - sp(11)
+                d.line((ck_cx - sp(5), ck_cy, ck_cx - sp(1), ck_cy + sp(4)),
+                       fill=INK, width=max(2, sp(2)))
+                d.line((ck_cx - sp(1), ck_cy + sp(4), ck_cx + sp(6), ck_cy - sp(5)),
+                       fill=INK, width=max(2, sp(2)))
+    grid_bottom = grid_top + 6 * cell_h
+
+    # Recent records (only when the window is tall enough; the wide detail frame
+    # has room, the smaller poster frame keeps the calendar as the focus).
+    recent_y = grid_bottom + sp(16)
+    row_h = sp(50)
+    if recent_y + sp(30) + 2 * (row_h + sp(8)) < jy1 - sp(10):
+        d.text((jx, recent_y), "最近记录", font=f(22, 700), fill=INK)
+        recent_y += sp(34)
+        records = [
+            ("12月4日", "共振呼吸 · 10 分钟", "自然完成", (227, 242, 232, 255), (47, 107, 69, 255)),
+            # AccentSoft (12% #4A63E8 over milk white) pre-blended to opaque,
+            # because the final JPEG conversion drops the alpha channel.
+            ("12月3日", "方块呼吸 · 5 分钟", "提前结束", (233, 236, 252, 255), ACCENT_DEEP + (255,)),
+        ]
+        for date_label, mode_label, tag, tag_fill, tag_ink in records:
+            box = (jx, recent_y, jxr, recent_y + row_h)
+            d.rounded_rectangle(box, radius=sp(14), fill=(255, 255, 255, 235),
+                                outline=(214, 226, 250, 255), width=max(1, sp(2)))
+            d.text((jx + sp(16), recent_y + sp(7)), date_label, font=f(17, 700), fill=INK)
+            d.text((jx + sp(16), recent_y + sp(29)), mode_label, font=f(13, 400), fill=INK_MUTED)
+            tf = f(14, 700)
+            tw = int(text_width(d, tag, tf)) + sp(28)
+            th = sp(28)
+            tbox = (jxr - tw - sp(14), recent_y + (row_h - th) // 2, jxr - sp(14),
+                    recent_y + (row_h + th) // 2)
+            rounded_pill(d, tbox, fill=tag_fill, radius=th // 2)
+            d.text((tbox[0] + sp(14), tbox[1] + sp(5)), tag, font=tf, fill=tag_ink)
+            recent_y += row_h + sp(8)
+
     return img
 
 
@@ -372,7 +673,7 @@ def make_wide_poster(screenshot: Image.Image | None, font_path: Path | None,
 
     left_x = 150
     # Badge pill.
-    badge_text = "PICO SPATIAL COMPOSE · VIBELAB STARTER"
+    badge_text = "PICO SPATIAL COMPOSE · CLOUDBREATH"
     bw = text_width(d, badge_text, font_badge) + 64
     rounded_pill(d, (left_x, 132, left_x + int(bw), 206), fill=ACCENT, radius=37)
     d.text((left_x + 32, 146), badge_text, font=font_badge, fill=WHITE)
@@ -386,7 +687,7 @@ def make_wide_poster(screenshot: Image.Image | None, font_path: Path | None,
                     max_width=1020, line_gap=14)
 
     # Feature chips.
-    chips = ["多窗口 Multi-window", "中英双语 ZH/EN", "60dp 热区", "16KB 对齐"]
+    chips = ["4-7-8 · 方块 · 共振", "三套 CC0 音景混音", "打卡日历 · 连续天数", "离线 · 无账号"]
     cx = left_x
     cy = 900
     for chip in chips:
@@ -411,10 +712,12 @@ def make_wide_poster(screenshot: Image.Image | None, font_path: Path | None,
     )
     rounded_frame(canvas, shot, frame_box, radius=44)
 
-    # Small floating caption under the frame.
+    # Small floating caption under the frame (brand accent pill, auto width).
     cap_font = load_font(34, 600, font_path)
-    rounded_pill(d, (1230, 1110, 1760, 1180), fill=INK + (235,), radius=35)
-    d.text((1262, 1126), "主窗口 + 独立第二窗口", font=cap_font, fill=WHITE)
+    cap_text = "呼吸舞台 + 打卡日历"
+    cap_w = int(text_width(d, cap_text, cap_font)) + 64
+    rounded_pill(d, (1230, 1110, 1230 + cap_w, 1180), fill=ACCENT + (240,), radius=35)
+    d.text((1262, 1126), cap_text, font=cap_font, fill=WHITE)
 
     return canvas.convert("RGB")
 
@@ -482,15 +785,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out-dir", type=Path, default=None, help="Output directory (default: <root>/store)")
     parser.add_argument("--screenshot", type=Path, default=None, help="Real screenshot PNG/JPG (any size)")
     parser.add_argument("--font", type=Path, default=None, help="TTF/OTF font (default: bundled Noto Sans SC)")
-    parser.add_argument("--title", default="你好，空间", help="Chinese title")
-    parser.add_argument("--title-en", default="Hello Space", help="English title")
+    parser.add_argument("--title", default="云息", help="Chinese title")
+    parser.add_argument("--title-en", default="Cloudbreath", help="English title")
     parser.add_argument(
         "--subtitle",
-        default="最小高质量 PICO Spatial Compose 模板：主窗口 + 独立第二窗口多窗协同，"
-        "中英双语、减少透明度、60dp 热区与 R1001 图标管线。",
+        default="三种精确呼吸节律（4-7-8 / 方块 / 共振）· 三套 CC0 空间音景可混音 · "
+        "完成自动打卡与连续天数统计，完全离线、无账号、无数据收集。",
     )
-    parser.add_argument("--caption", default="多窗口协同 · 状态实时同步")
-    parser.add_argument("--caption-en", default="Multi-window spatial app with synced state")
+    parser.add_argument("--caption", default="空间呼吸舞台 · 三种节律与 CC0 音景混音")
+    parser.add_argument("--caption-en", default="Spatial breathing stage · rhythms and CC0 soundscapes")
     args = parser.parse_args(argv)
 
     root = args.root.resolve()
@@ -507,7 +810,7 @@ def main(argv: list[str] | None = None) -> int:
         screenshot = Image.open(shot_path)
         print(f"[..] using screenshot {shot_path} ({screenshot.size})")
     else:
-        print("[..] no --screenshot given; rendering built-in Hello Space mock placeholder")
+        print("[..] no --screenshot given; rendering built-in Cloudbreath mock artwork")
 
     poster = make_wide_poster(screenshot, font_path, args.title, args.title_en, args.subtitle)
     detail = make_detail(screenshot, font_path, args.caption, args.caption_en)
