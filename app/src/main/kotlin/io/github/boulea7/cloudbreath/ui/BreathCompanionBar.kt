@@ -191,32 +191,48 @@ fun BreathCompanionBar(
     }
 }
 
-/** Small original cloud mark with a gentle scale/alpha pulse while live. */
+/**
+ * Small original cloud mark with a gentle scale/alpha pulse while live. The
+ * infinite transition is composed only while [active] (live session and
+ * motion enabled): a paused or reduced-motion dot renders the static brand
+ * mark and must not keep the Compose frame clock pumping. Conditional
+ * composition also keeps the JVM Roborazzi captures deterministic and fast
+ * under Robolectric's paused looper (an always-composed infinite transition
+ * otherwise spins frame dispatch until the worker heap OOMs).
+ */
 @Composable
 private fun CompanionPulseDot(active: Boolean) {
-    val transition = rememberInfiniteTransition(label = "companionPulse")
-    val pulse by transition.animateFloat(
-        initialValue = 0.82f,
-        targetValue = 1.12f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1400),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "companionPulseScale",
-    )
-    val scale = if (active) pulse else 1f
-    Icon(
-        imageVector = CloudbreathIcons.CloudBrand,
-        contentDescription = null,
-        tint = CloudbreathTokens.AccentSurface,
-        modifier = Modifier
-            .size(20.dp)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-                alpha = if (active) 0.75f + 0.25f * ((scale - 0.82f) / 0.30f).coerceIn(0f, 1f) else 1f
-            },
-    )
+    if (active) {
+        val transition = rememberInfiniteTransition(label = "companionPulse")
+        val pulse by transition.animateFloat(
+            initialValue = 0.82f,
+            targetValue = 1.12f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1400),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "companionPulseScale",
+        )
+        Icon(
+            imageVector = CloudbreathIcons.CloudBrand,
+            contentDescription = null,
+            tint = CloudbreathTokens.AccentSurface,
+            modifier = Modifier
+                .size(20.dp)
+                .graphicsLayer {
+                    scaleX = pulse
+                    scaleY = pulse
+                    alpha = 0.75f + 0.25f * ((pulse - 0.82f) / 0.30f).coerceIn(0f, 1f)
+                },
+        )
+    } else {
+        Icon(
+            imageVector = CloudbreathIcons.CloudBrand,
+            contentDescription = null,
+            tint = CloudbreathTokens.AccentSurface,
+            modifier = Modifier.size(20.dp),
+        )
+    }
 }
 
 /** Slim 6dp phase progress bar with the brand cloud-blue gradient fill. */

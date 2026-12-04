@@ -6,6 +6,8 @@ local.properties
 .idea/
 *.iml
 .cxx/
+# Kotlin compiler daemon session liveness files
+.kotlin/
 
 # Local secrets and Vibe Lab CLI state (never commit)
 .env

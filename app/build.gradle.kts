@@ -132,10 +132,15 @@ tasks.withType<Test>().configureEach {
         "--add-opens=java.base/java.util=ALL-UNNAMED",
     )
     // The Roborazzi/Robolectric screenshot tests rasterize real Compose trees
-    // (13 screens in one fork); the plain unit-test gate runs the same suite
-    // into build/store-screens, so give the worker the same 2 GiB heap as the
-    // recordStoreScreens task to avoid heap OOM under parallel machine load.
-    maxHeapSize = "2048m"
+    // (18 screens in one fork, including the tall 1520x2320 journal frames and
+    // the seeded 22-session journal); the plain unit-test gate runs the whole
+    // suite (145 pure tests + 18 screenshots) in one worker. Give Test workers
+    // a 4 GiB heap for headroom in the offline JVM pipeline (the host has
+    // ample RAM). Infinite decorative animations in the screenshot fixtures
+    // are disabled through reduceMotion (and the companion pulse transition
+    // is only composed while active) so Roborazzi's paused frame pump settles
+    // instead of spinning until the heap OOM-kills an animation coroutine.
+    maxHeapSize = "4096m"
     // Roborazzi only rasterizes when the task type is Record/Verify; without
     // the Roborazzi Gradle plugin these properties are not set and
     // captureRoboImage() silently no-ops. The screenshot tests always capture
@@ -161,7 +166,7 @@ tasks.register<Test>("recordStoreScreens") {
         includeTestsMatching("io.github.boulea7.cloudbreath.screenshot.*")
     }
     systemProperty("store.screens.dir", rootProject.file("store/screens").absolutePath)
-    jvmArgs("-Xmx2048m", "-Dfile.encoding=UTF-8")
+    jvmArgs("-Xmx4096m", "-Dfile.encoding=UTF-8")
     testLogging {
         events(org.gradle.api.tasks.testing.logging.TestLogEvent.PASSED,
             org.gradle.api.tasks.testing.logging.TestLogEvent.FAILED,

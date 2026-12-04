@@ -8,6 +8,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.boulea7.cloudbreath.core.AppLocale
 import io.github.boulea7.cloudbreath.i18n.CloudbreathStrings
@@ -50,16 +52,36 @@ import java.io.FileInputStream
  *   real-settings-soundscape-zh.png  360x680dp settings Subwindow scrolled to
  *                                    the three-channel soundscape mix
  *   real-settings-top-zh.png         settings top with Chinese, opaque glass,
- *                                    Large text and reduced motion enabled
+ *                                    Large text and reduced motion, rendered at
+ *                                    the taller 360x830dp frame (720x1660) with
+ *                                    the matching panel cap so language /
+ *                                    text-size / switches through the
+ *                                    cue-sound + cue-volume rows are complete
+ *                                    with a clean card edge (the suggested
+ *                                    360x720 frame still clipped cue volume
+ *                                    because every row carries a 60dp hit min)
+ *   real-settings-safety-en.png      360x680dp settings in English scrolled to
+ *                                    the Safety notes section (full non-medical
+ *                                    paragraph + clear-data action)
+ *   real-journal-empty-en.png        760x1160dp empty journal in English locale
+ *   real-journal-calendar-large-zh.png 760x980dp seeded journal at the 1.3x
+ *                                    largest text step (no overlap / clipping)
+ *   real-journal-day-detail-zh.png   760x980dp journal with the today day-detail
+ *                                    card open via the initialSelectedDayKey seam
+ *   real-stage-ready-large-zh.png    main READY stage at the 1.3x largest text
+ *                                    step (config rows + pinned cue row fit) enabled
  *   real-journal-calendar-zh.png     760x980dp second window with 12
  *                                    consecutive check-in days / 22 sessions,
- *                                    near-7-day trend card and bold checks
- *   real-journal-companion-zh.png    760x1040dp (resized journal container)
+ *                                    near-7-day trend card (peak/today minute
+ *                                    values, hairline baseline, rounded zero
+ *                                    bars), drillable cells + today dot and
+ *                                    bold checks
+ *   real-journal-companion-zh.png    760x1160dp (resized journal container)
  *                                    with the slim top 实时呼吸伴侣条 mirroring
  *                                    a live 4-7-8 INHALE (吸气 + 2 秒 + phase
  *                                    bar + pulse cloud dot) from the shared
  *                                    controller; calendar + first record whole
- *   real-journal-empty-zh.png        760x1040dp journal window with no
+ *   real-journal-empty-zh.png        760x1160dp journal window with no
  *                                    sessions (empty trend placeholders, empty
  *                                    month calendar, empty recent-state copy
  *                                    plus the centered 开始第一次呼吸 CTA)
@@ -69,7 +91,9 @@ import java.io.FileInputStream
  *                                    three numbered steps, input hint, safety
  *                                    line and primary/secondary actions
  *
- * Thirteen @Test renders in total. The Spatial SDK panel/scene hosts
+ * Eighteen @Test renders in total (the original thirteen plus the EN safety /
+ * EN empty journal / large-text stage / large-text journal / day-detail
+ * matrix frames). The Spatial SDK panel/scene hosts
  * (`DefaultWindowContainer` / `WindowContainer`, the `Subwindow` wrapper,
  * `Augment` ornament, navigator / haptic / audio CompositionLocals and the
  * frame pump) are intentionally not rendered: the tests target the extracted
@@ -163,11 +187,57 @@ class StoreScreenScreenshotTest {
     }
 
     @Test
-    @Config(qualifiers = SETTINGS_QUALIFIERS, application = Application::class)
+    @Config(qualifiers = SETTINGS_TOP_QUALIFIERS, application = Application::class)
     fun realSettingsTopChinese() {
         val controller = StoreScreenFixtures.accessibilitySettingsController()
         captureStorePng("real-settings-top-zh.png") {
-            SettingsCaptureHost(controller, initialScrollPx = 0)
+            SettingsCaptureHost(
+                controller,
+                initialScrollPx = 0,
+                panelMaxHeightDp = SETTINGS_TOP_PANEL_MAX_DP.dp,
+            )
+        }
+    }
+
+    @Test
+    @Config(qualifiers = SETTINGS_QUALIFIERS, application = Application::class)
+    fun realSettingsSafetyEnglish() {
+        val controller = StoreScreenFixtures.settingsSafetyEnController()
+        captureStorePng("real-settings-safety-en.png") {
+            SettingsCaptureHost(controller, initialScrollPx = SETTINGS_SAFETY_SCROLL_PX)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = JOURNAL_EMPTY_QUALIFIERS, application = Application::class)
+    fun realJournalEmptyEnglish() {
+        val controller = StoreScreenFixtures.emptyJournalEnController()
+        captureStorePng("real-journal-empty-en.png") { JournalCaptureHost(controller) }
+    }
+
+    @Test
+    @Config(qualifiers = STAGE_QUALIFIERS, application = Application::class)
+    fun realStageLargeTextChinese() {
+        val controller = StoreScreenFixtures.readyLargeTextZhController()
+        captureStorePng("real-stage-ready-large-zh.png") { StageCaptureHost(controller) }
+    }
+
+    @Test
+    @Config(qualifiers = JOURNAL_QUALIFIERS, application = Application::class)
+    fun realJournalLargeTextChinese() {
+        val controller = StoreScreenFixtures.journalLargeTextZhController()
+        captureStorePng("real-journal-calendar-large-zh.png") { JournalCaptureHost(controller) }
+    }
+
+    @Test
+    @Config(qualifiers = JOURNAL_QUALIFIERS, application = Application::class)
+    fun realJournalDayDetailChinese() {
+        val controller = StoreScreenFixtures.journalController()
+        captureStorePng("real-journal-day-detail-zh.png") {
+            JournalCaptureHost(
+                controller,
+                initialSelectedDayKey = StoreScreenFixtures.todayDayKey(),
+            )
         }
     }
 
@@ -288,23 +358,33 @@ class StoreScreenScreenshotTest {
     }
 
     @Composable
-    private fun SettingsCaptureHost(controller: CloudbreathController, initialScrollPx: Int) {
+    private fun SettingsCaptureHost(
+        controller: CloudbreathController,
+        initialScrollPx: Int,
+        panelMaxHeightDp: Dp = 680.dp,
+    ) {
         val copy = CloudbreathStrings.forLocale(controller.settings.locale)
         Box(modifier = Modifier.fillMaxSize()) {
             StoreBackdrop(modifier = Modifier.fillMaxSize())
             // The real Settings Subwindow content: 360dp wide, bounded 680dp
-            // tall, scrolled to the ambient three-channel mix.
+            // tall by default, scrolled to the ambient three-channel mix. The
+            // settings-top matrix frame passes a taller matching cap so the
+            // full top chain through the cue rows fits without scroll clipping.
             SettingsSubwindowContent(
                 controller = controller,
                 copy = copy,
                 onClose = { },
                 initialScrollY = initialScrollPx,
+                panelMaxHeight = panelMaxHeightDp,
             )
         }
     }
 
     @Composable
-    private fun JournalCaptureHost(controller: CloudbreathController) {
+    private fun JournalCaptureHost(
+        controller: CloudbreathController,
+        initialSelectedDayKey: String? = null,
+    ) {
         val copy = CloudbreathStrings.forLocale(controller.settings.locale)
         Box(modifier = Modifier.fillMaxSize()) {
             StoreBackdrop(modifier = Modifier.fillMaxSize())
@@ -318,6 +398,7 @@ class StoreScreenScreenshotTest {
                 onClose = { },
                 onToggleSession = { controller.toggleSession() },
                 onStartFirst = { controller.startSession() },
+                initialSelectedDayKey = initialSelectedDayKey,
             )
         }
     }
@@ -327,15 +408,31 @@ class StoreScreenScreenshotTest {
         // CloudbreathTokens, at xhdpi (density 2.0 -> dp sizes render 2x px).
         private const val STAGE_QUALIFIERS = "w1120dp-h680dp-xhdpi"
         private const val SETTINGS_QUALIFIERS = "w360dp-h680dp-xhdpi"
+        // The accessibility settings-top frame uses a taller panel so the
+        // language / text-size / motion / haptics / replay rows plus the
+        // 相位提示音 switch and 提示音音量 row are all complete in one PNG.
+        // Every row carries a 60dp hit minimum and the controller uses the
+        // Large (1.15) text step; the chain through cue volume measures
+        // ~820dp, so the originally suggested 360x720dp frame (720x1440)
+        // still clipped the cue-volume row behind the 680dp panel cap. The
+        // 360x830dp qualifier renders 720x1660 and the host passes the same
+        // 830dp panel cap via SettingsSubwindowContent(panelMaxHeight=...).
+        private const val SETTINGS_TOP_QUALIFIERS = "w360dp-h830dp-xhdpi"
+        private const val SETTINGS_TOP_PANEL_MAX_DP = 830
         private const val JOURNAL_QUALIFIERS = "w760dp-h980dp-xhdpi"
         // The companion shot adds the fixed top strip; the journal container
-        // is resizeType=Automatic, so a 1040dp-tall frame keeps the strip,
-        // full six-week calendar and one complete recent row unclipped.
-        private const val JOURNAL_COMPANION_QUALIFIERS = "w760dp-h1040dp-xhdpi"
-        // The empty shot's card now stacks the empty copy + the primary
-        // 开始第一次呼吸 CTA; the 980dp frame clipped the button, so it uses
-        // the same 1040dp height as the companion frame (1520x2080 PNG).
-        private const val JOURNAL_EMPTY_QUALIFIERS = "w760dp-h1040dp-xhdpi"
+        // is resizeType=Automatic. After the r4 calendar cells grew to the
+        // 56dp-min / 60dp-hit geometry and the trend card gained its value
+        // slot + baseline, the 1040dp frame no longer kept one complete
+        // recent row below the full six-week calendar; 1160dp (1520x2320)
+        // keeps the strip, full calendar and one complete record unclipped
+        // (detail-6 source).
+        private const val JOURNAL_COMPANION_QUALIFIERS = "w760dp-h1160dp-xhdpi"
+        // The empty shot stacks the empty copy + the primary CTA; the same r4
+        // geometry growth pushed the CTA below the 1040dp fold, so the empty
+        // matrix frames (zh + en) use 1160dp too (1520x2320 PNG) and show the
+        // whole empty card including 开始第一次呼吸 / Start your first breath.
+        private const val JOURNAL_EMPTY_QUALIFIERS = "w760dp-h1160dp-xhdpi"
 
         // Scroll the settings column down to the 音景混音 section so all three
         // channel blocks (Rain / Forest birds / Wind) including the Wind
@@ -344,5 +441,16 @@ class StoreScreenScreenshotTest {
         // rows, shifting the mix block ~150px down in scroll content, so the
         // offset was retuned from 1240 to 1430 against the rendered PNG.
         private const val SETTINGS_MIX_SCROLL_PX = 1_430
+
+        // English Safety notes frame: the safety section sits after the cue
+        // rows, the audio mix (three ChannelControls), the privacy paragraph
+        // and a divider; the Clear-data button, another divider and the About
+        // block follow the safety paragraph. At xhdpi the whole scroll column
+        // is ~3500px tall against a ~1110px viewport (maxScroll ~2400), so the
+        // initial offset is set over-max and ScrollState clamps it to the
+        // bottom: the frame then shows the Wind channel tail, Data & privacy,
+        // the FULL safetyNoteFull paragraph, the warm Clear-data button and
+        // the About block ending cleanly at the card padding (no half-cut row).
+        private const val SETTINGS_SAFETY_SCROLL_PX = 2_600
     }
 }

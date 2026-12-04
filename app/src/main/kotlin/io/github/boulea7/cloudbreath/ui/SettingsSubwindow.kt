@@ -14,6 +14,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pico.spatial.ui.design.Button
@@ -53,6 +54,17 @@ fun SettingsSubwindowContent(
     initialScrollY: Int = 0,
     /** Re-shows the first-run three-step guide (persists onboardingSeen=false). */
     onReplayOnboarding: () -> Unit = {},
+    /**
+     * Maximum panel height. Production uses the designed 680dp bounded
+     * Subwindow with an internal scroll column. The JVM settings-top store
+     * frame uses a taller capture frame (w360dp-h830dp-xhdpi) and passes the
+     * matching cap so the language / text-size / accessibility switches and
+     * the cue-sound + cue-volume rows all fit above the fold with a clean
+     * card edge (the 60dp-hit rows make the chain ~820dp tall at the Large
+     * text step; the originally suggested 720dp frame still clipped the cue
+     * volume row).
+     */
+    panelMaxHeight: Dp = 680.dp,
 ) {
     val settings = controller.settings
     val ts = settings.textScale
@@ -61,7 +73,7 @@ fun SettingsSubwindowContent(
     Column(
         modifier = Modifier
             .width(CloudbreathTokens.SubwindowWidth)
-            .heightIn(max = 680.dp)
+            .heightIn(max = panelMaxHeight)
             .cloudGlassSurface(
                 shape = RoundedCornerShape(CloudbreathTokens.RadiusWindow),
                 fill = CloudbreathTokens.GlassElevated,

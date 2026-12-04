@@ -39,12 +39,18 @@ import java.time.ZoneId
  *  - [pausedController] freezes the mid-inhale 4-7-8 session via pause;
  *  - [accessibilitySettingsController] shows the settings top with Chinese,
  *    opaque glass, large text and reduced motion;
+ *  - [settingsSafetyEnController] is the same settings state in English,
+ *    scrolled to the full Safety notes paragraph;
  *  - [emptyJournalController] is a fresh controller with no check-ins;
+ *  - [emptyJournalEnController] is the same empty journal in English;
+ *  - [readyLargeTextZhController] / [journalLargeTextZhController] use the
+ *    1.3x largest text step for the large-text matrix frames;
  *  - [settingsController] configures the three-channel soundscape mix so the
  *    scrolled settings panel shows Rain / Forest birds / Wind with volumes;
  *  - [journalController] runs 22 real sessions across 12 consecutive days
  *    ending today, so the calendar shows a 12-day streak and all five
- *    intensity tiers plus recent records;
+ *    intensity tiers plus recent records; [todayDayKey] feeds the
+ *    initialSelectedDayKey seam for the day-detail frame;
  *  - [journalCompanionController] seeds the same journal and then parks a
  *    live 4-7-8 inhale so the journal companion bar mirrors 吸气 / 2 秒;
  */
@@ -60,10 +66,17 @@ object StoreScreenFixtures {
     /** Fresh controller with production default settings, optionally English. */
     fun readyController(locale: AppLocale = AppLocale.ZH_CN): CloudbreathController {
         val controller = newController(MutableClock(System.currentTimeMillis()))
-        // Store ready/deep-sleep/en frames showcase the stage without the
-        // first-run card; the dedicated [onboardingController] flips the flag
-        // back to false for the guide screenshot.
-        controller.updateSettings { it.copy(locale = locale, onboardingSeen = true) }
+        // Store READY/deep-sleep/onboarding/large-text frames are static JVM
+        // renders. reduceMotion removes the READY cloud's infinite preview
+        // transition (BreathCloud gates it on status==READY && !reduceMotion).
+        // Without it Roborazzi's paused looper keeps pumping Compose frames and
+        // the capture only terminates when the worker heap OOM-kills the
+        // animation coroutine (several minutes per frame, and fatal in the
+        // full-suite fork). The reduced-motion pose is the same resting cloud
+        // the 10.9 s preview starts from (READY_SCALE 0.92).
+        controller.updateSettings {
+            it.copy(locale = locale, onboardingSeen = true, reduceMotion = true)
+        }
         return controller
     }
 
@@ -174,6 +187,40 @@ object StoreScreenFixtures {
     }
 
     /**
+     * Same settings state as [settingsController] but English locale, scrolled
+     * to the bottom 使用提示 / Safety notes section for the EN safety frame.
+     */
+    fun settingsSafetyEnController(): CloudbreathController =
+        settingsController().also { controller ->
+            controller.updateSettings { current -> current.copy(locale = AppLocale.EN_US) }
+        }
+
+    /** Fresh controller with no sessions and English locale (empty EN journal). */
+    fun emptyJournalEnController(): CloudbreathController =
+        emptyJournalController().also { controller ->
+            controller.updateSettings { current -> current.copy(locale = AppLocale.EN_US) }
+        }
+
+    /** READY Chinese stage at the largest text step (1.3x) for the large-text matrix. */
+    fun readyLargeTextZhController(): CloudbreathController =
+        readyController(AppLocale.ZH_CN).also { controller ->
+            controller.updateSettings { current ->
+                current.copy(textScale = CloudbreathSettings.TEXT_SCALE_LARGER)
+            }
+        }
+
+    /** The seeded 12-day journal at the largest text step (1.3x) for the large-text calendar. */
+    fun journalLargeTextZhController(): CloudbreathController =
+        journalController().also { controller ->
+            controller.updateSettings { current ->
+                current.copy(textScale = CloudbreathSettings.TEXT_SCALE_LARGER)
+            }
+        }
+
+    /** Canonical `yyyy-MM-dd` key for the fixture machine's current day (day-detail shot). */
+    fun todayDayKey(): String = LocalDate.now(zone).toString()
+
+    /**
      * Journal with [STREAK_DAYS] consecutive checked days ending today. Each
      * entry in [DAY_PLANS] is one natural session whose planned duration in
      * minutes is run to completion through the controller (fake-clock advance
@@ -218,9 +265,13 @@ object StoreScreenFixtures {
         // natural completion; start the companion session from that clock.
         val companionStartMs = clock.now
         controller.updateSettings {
+            // reduceMotion makes CompanionPulseDot compose its static branch
+            // (the infinite pulse transition is then disposed), so the
+            // Roborazzi capture settles instead of spinning the frame pump.
             it.copy(
                 lastMode = BreathMode.FOUR_SEVEN_EIGHT,
                 lastDurationMinutes = 5,
+                reduceMotion = true,
             )
         }
         controller.startSession()
