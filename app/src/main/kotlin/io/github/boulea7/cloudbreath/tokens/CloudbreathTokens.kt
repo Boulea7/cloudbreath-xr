@@ -50,11 +50,11 @@ object CloudbreathTokens {
     /**
      * Independent journal second window default size (SPEC 5.2). The actual
      * [com.pico.spatial.ui.foundation.dsl.WindowContainerSize] is declared in
-     * `Main.kt` (760x960dp); these tokens mirror it for documentation / tests
-     * and must stay in sync with the `w760dp-h960dp-xhdpi` screenshot qualifier.
+     * `Main.kt` (760x980dp); these tokens mirror it for documentation / tests
+     * and must stay in sync with the `w760dp-h980dp-xhdpi` screenshot qualifier.
      */
     val JournalWidth: Dp = 760.dp
-    val JournalHeight: Dp = 960.dp
+    val JournalHeight: Dp = 980.dp
 
     /** Main window default planar size from the manifest metadata (SPEC 5.1). */
     val MainWindowWidth: Dp = 1120.dp

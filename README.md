@@ -15,8 +15,9 @@
 配套节律提示文字与倒计时、可选轻柔钟声、三套可混音的 CC0 空间音景（雨 / 森林鸟鸣 / 风，
 独立开关与音量）、3 / 5 / 10 分钟计时、注视云团 + 捏合开始/暂停（也支持手柄扳机与
 Space/Enter、数字键 1/2/3、C/S/Esc）。练习完成自动打卡；独立第二窗口
-`cloudbreath_journal` 提供月历打卡、连续天数、累计分钟 / 次数、本月天数与最近记录，
-与主窗口共享同一个状态控制器，打卡后两窗口实时同步。
+`cloudbreath_journal`（默认 760×980 dp）提供近 7 天练习趋势柱卡、月历打卡（五档强度、
+粗对勾、今天标记）、连续天数、累计分钟 / 次数、本月天数与最近记录，与主窗口共享同一个
+状态控制器，打卡后两窗口实时同步。
 
 **离线、无账号、无数据收集、不申请 INTERNET 或任何运行时敏感权限**；设置存
 `SharedPreferences("cloudbreath_settings")`，打卡数据以 `org.json` + 原子文件写存于
@@ -29,7 +30,7 @@ Space/Enter、数字键 1/2/3、C/S/Esc）。练习完成自动打卡；独立�
 
 ## 截图与商店物料
 
-横版主海报与三张详情图由 `tools/make_poster.py` 把**真实 Compose 界面**
+横版主海报与五张详情图由 `tools/make_poster.py` 把**真实 Compose 界面**
 （Roborazzi/Robolectric 在 JVM 上渲染的 `store/screens/real-*.png`，与真机
 同一套 Compose 树、颜色、圆角与文案令牌）按左标题右界面版式合成，文字使用
 随仓 OFL Noto Sans SC；商店图标由 `tools/make_icon.py` 基于原创云标
@@ -41,9 +42,13 @@ Space/Enter、数字键 1/2/3、C/S/Esc）。练习完成自动打卡；独立�
 
 详情图（均为 2560×1440，真实界面合成）：
 
-| `store/detail-1.jpg` 呼吸舞台（4-7-8 吸气进行中） | `store/detail-2.jpg` 音景混音 · 三通道 CC0 | `store/detail-3.jpg` 打卡日历第二窗口 |
+| `store/detail-1.jpg` 呼吸舞台（4-7-8 吸气进行中） | `store/detail-2.jpg` 音景混音 · 三通道 CC0 | `store/detail-3.jpg` 打卡日历第二窗口（近 7 天趋势） |
 | --- | --- | --- |
 | ![云息详情图：空间呼吸舞台](store/detail-1.jpg) | ![云息详情图：音景混音设置](store/detail-2.jpg) | ![云息详情图：打卡日历](store/detail-3.jpg) |
+
+| `store/detail-4.jpg` 完成闭环 · 自动打卡与成长统计 | `store/detail-5.jpg` 无障碍设置 · 中英 / 字号 / 透明度 / 动效 |
+| --- | --- |
+| ![云息详情图：完成面板](store/detail-4.jpg) | ![云息详情图：无障碍设置](store/detail-5.jpg) |
 
 商店图标 `store/icon-1024.jpg`（1024×1024，品牌蓝玻璃卡片 + 居中留白的发光柔白云团，
 单一卡片框架；包内另有 PXRC-Package-R1001 三层图标与 SDF 深度掩码）：
@@ -70,7 +75,7 @@ PICO Space Pro（PICO OS 6）上补拍 2560×1440、JPG/PNG、单张 ≤5 MiB �
 | 主窗口 `MainPlanarWindow`（默认 1120×680 dp，`Form.Planar`） | 顶部品牌与「打卡日历 / 语言 / 设置」；左侧可滚动配置面板（顶部「练习序列」组：睡前放松 / 快速重置两张序列卡 + 选中序列文案；三模式卡、3/5/10 时长分段、三音景通道开关+音量、提示音开关+音量）；中央云舞台（Canvas 云、相位名、44sp 倒计时、序列分段胶囊、暂停徽标、剩余 mm:ss、总进度条、周期数）；主 CTA（开始/暂停/继续）与「结束」；底部 `Augment` 状态胶囊 + 语言快切 |
 | 结束确认卡（主窗口内模态） | 「结束本次练习？已练习 mm:ss，将记入打卡」；「继续练习」（主）与「结束并记录」（柔红语义面，24dp 间距） |
 | 完成面板（主窗口内模态） | 自然完成 / 提前记录文案、模式与时长（或实际秒数）、连续天数 / 累计分钟 / 本月天数；「再来一次」「查看打卡日历」「返回」 |
-| 第二窗口 `cloudbreath_journal`（默认 760×960 dp，独立 `WindowContainer`） | 标题 + 关闭；四个大数字指标；近 7 天练习分钟趋势柱卡（今天为品牌蓝、零值日发丝占位、每柱语义描述）；周一起始 6×7 月历（五档云蓝强度、粗对勾 + 填充 + 日期数字、今天渐变 rim、可翻历史月不可翻未来、禁用下月箭头清晰可辨）；最近 20 条 `LazyColumn` 记录与空状态 |
+| 第二窗口 `cloudbreath_journal`（默认 760×980 dp，独立 `WindowContainer`） | 标题 + 关闭；四个大数字指标；近 7 天练习分钟趋势柱卡（今天为品牌蓝、零值日发丝占位、每柱语义描述）；周一起始 6×7 月历（五档云蓝强度、粗对勾 + 填充 + 日期数字、今天渐变 rim、可翻历史月不可翻未来、禁用下月箭头清晰可辨）；最近 20 条 `LazyColumn` 记录与空状态 |
 | 设置 `Subwindow`（右侧 360dp） | 语言、减少透明度、字号三档、减少动效、触觉、提示音开关/音量、三音景通道音量、数据与隐私说明、清空全部打卡（二次确认）、关于（版本 / MIT / CC0 致谢） |
 | `Augment` 底部胶囊 | 状态文案（准备就绪 / 练习中 mm:ss / 已暂停 / 已打卡）+ 语言快捷切换 |
 | 恢复提示条 | journal 主文件损坏从备份恢复 / 隔离重置 / 高版本 schema 只读错误 |
@@ -104,11 +109,13 @@ app/src/main/kotlin/io/github/boulea7/cloudbreath/
   ui/          BreathStageScreen / JournalWindow / SettingsSubwindow /
                CloudCanvas（原创云）/ CloudIcons（原创矢量）/ CloudControls / Overlays
 app/src/main/assets/audio/  5 个 CC0 OGG（见 ASSET_CREDITS.md）
-app/src/test/.../            98 个测试（app/build/test-results XML 实测 0 失败/错误/跳过）：
-                             93 个 core/state 纯 JVM 单测（core 9 类 84 个 + state 2 类 9 个；
-                             相位常量/周期、暂停不计、streak、分钟聚合、日历档位、
-                             JSON 原子写与恢复、设置归一化、完成竞态与写队列等），
-                             另 5 个 screenshot Roborazzi/Robolectric 真实 Compose 渲染测试
+app/src/test/.../            117 个测试（app/build/test-results XML 实测 0 失败/错误/跳过）：
+                             107 个 core/state 纯 JVM 单测（core 10 类 98 个 + state 2 类 9 个；
+                             相位常量/周期、序列分段边界、暂停不计、streak、近 7 天聚合、
+                             日历档位、JSON 增量字段与恢复、设置归一化、完成竞态与写队列等），
+                             另 10 个 screenshot Roborazzi/Robolectric 真实 Compose 渲染测试
+                             （READY 中英、吸气、练习序列、暂停、完成面板、音景设置、
+                             无障碍设置顶部、打卡日历、空日历）
 ```
 
 ## 构建与验证（本机）

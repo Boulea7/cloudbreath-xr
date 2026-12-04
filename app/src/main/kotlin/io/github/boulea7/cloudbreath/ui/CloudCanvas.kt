@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import io.github.boulea7.cloudbreath.core.BreathFrame
@@ -132,15 +133,26 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawCloudShape(glow
         )
     }
 
-    // 5. Cool shade along the base for depth.
-    drawOval(
-        color = CloudbreathTokens.CloudShade,
-        topLeft = Offset(x(24f), y(62f)),
-        size = androidx.compose.ui.geometry.Size(
-            width = 52f * scaleUnit,
-            height = 12f * scaleUnit,
-        ),
-    )
+    // 5. Soft elliptical ground shadow for depth. A radial-gradient circle is
+    //    squashed to a flat ellipse (scaleY 0.32 around its center) so the
+    //    shade feathers to transparent at every edge; this replaces the old
+    //    hard-edged drawOval that produced a sudden #DEE6FB "tray" band under
+    //    the cloud. Coordinates use the same x()/y() unit system as the path.
+    scale(scaleX = 1f, scaleY = 0.32f, pivot = Offset(x(50f), y(68f))) {
+        drawCircle(
+            brush = Brush.radialGradient(
+                center = Offset(x(50f), y(68f)),
+                radius = 27f * scaleUnit,
+                colors = listOf(
+                    CloudbreathTokens.CloudShade.copy(alpha = 0.22f),
+                    CloudbreathTokens.CloudShade.copy(alpha = 0.08f),
+                    Color.Transparent,
+                ),
+            ),
+            radius = 27f * scaleUnit,
+            center = Offset(x(50f), y(68f)),
+        )
+    }
 
     // 6. Reflective rim: gradient stroke, never a dark solid border.
     drawPath(

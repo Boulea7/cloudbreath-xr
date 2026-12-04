@@ -14,6 +14,11 @@ StoreScreenScreenshotTest.kt``):
                                                CC0 soundscape mixer (detail-2)
   store/screens/real-journal-calendar-zh.png   check-in journal calendar
                                                second window (detail-3)
+  store/screens/real-completion-zh.png         completion panel after real
+                                               sessions (detail-4, wide)
+  store/screens/real-settings-top-zh.png       Settings top: locale / text
+                                               size / transparency / motion
+                                               accessibility (detail-5, side)
 
 Regenerate the screenshots first (only needed after UI changes):
 
@@ -31,11 +36,14 @@ Outputs (all exact pixel sizes, JPEG <= 5 MiB):
   store/detail-1.jpg                breathing stage (2560x1440)
   store/detail-2.jpg                soundscape mixer / settings (2560x1440)
   store/detail-3.jpg                check-in journal calendar (2560x1440)
+  store/detail-4.jpg                completion loop panel (2560x1440, wide)
+  store/detail-5.jpg                accessibility settings top (2560x1440, side)
   store/square-poster-1024.jpg      Space Program square poster with the icon
 
 ``--screenshot PATH`` overrides the stage image used for the poster and
 detail-1 (e.g. a future real-headset capture); ``--stage/--settings/
---journal`` override the three detail images independently.
+--journal/--completion/--settings-top`` override the five detail images
+independently.
 
 Requirements: Pillow. Install into the project virtualenv:
 ``python3 -m venv .venv && .venv/bin/pip install pillow``.
@@ -371,6 +379,18 @@ DETAIL3_BULLETS = [
     "打卡数据原子写入应用私有目录，含备份与损坏恢复",
 ]
 
+DETAIL4_CAPTION_ZH = "完成闭环 · 练习完成自动打卡与成长统计"
+DETAIL4_CAPTION_EN = "Completion loop · auto check-in and progress"
+
+DETAIL5_CAPTION_ZH = "无障碍 · 中英切换 / 三档字号 / 减少透明度与动效"
+DETAIL5_CAPTION_EN = "Accessibility · locale, text size, transparency and motion"
+DETAIL5_BULLETS = [
+    "中文 / English 即时切换，全部界面文案双语齐备",
+    "标准 / 大 / 特大三档字号，所有文字随设置缩放",
+    "减少透明度切换纯白实底玻璃，减少动效关闭装饰动画",
+    "所有可点区域 ≥60dp，对勾与颜色双通道表达状态",
+]
+
 
 # --------------------------------------------------------------------------- #
 # Compositions
@@ -609,6 +629,10 @@ def main(argv: list[str] | None = None) -> int:
                         help="Settings/soundscape screenshot (default: store/screens/real-settings-soundscape-zh.png)")
     parser.add_argument("--journal", type=Path, default=None,
                         help="Journal calendar screenshot (default: store/screens/real-journal-calendar-zh.png)")
+    parser.add_argument("--completion", type=Path, default=None,
+                        help="Completion panel screenshot (default: store/screens/real-completion-zh.png)")
+    parser.add_argument("--settings-top", type=Path, default=None,
+                        help="Settings top / accessibility screenshot (default: store/screens/real-settings-top-zh.png)")
     parser.add_argument("--screenshot", type=Path, default=None,
                         help="Override the stage image for the poster and detail-1 (e.g. a headset capture)")
     parser.add_argument("--font", type=Path, default=None, help="TTF/OTF font (default: bundled Noto Sans SC)")
@@ -628,10 +652,14 @@ def main(argv: list[str] | None = None) -> int:
     stage_path = (args.screenshot or args.stage or (screens_dir / "real-stage-inhale-zh.png")).resolve()
     settings_path = (args.settings or (screens_dir / "real-settings-soundscape-zh.png")).resolve()
     journal_path = (args.journal or (screens_dir / "real-journal-calendar-zh.png")).resolve()
+    completion_path = (args.completion or (screens_dir / "real-completion-zh.png")).resolve()
+    settings_top_path = (args.settings_top or (screens_dir / "real-settings-top-zh.png")).resolve()
 
     stage = load_shot(stage_path, "stage")
     settings = load_shot(settings_path, "settings")
     journal = load_shot(journal_path, "journal")
+    completion = load_shot(completion_path, "completion")
+    settings_top = load_shot(settings_top_path, "settings-top")
 
     poster = make_wide_poster(stage, font_path, args.title, args.title_en, args.subtitle)
     detail1 = make_detail_wide(stage, font_path, args.caption, args.caption_en)
@@ -642,6 +670,13 @@ def main(argv: list[str] | None = None) -> int:
     detail3 = make_detail_side(
         journal, font_path, DETAIL3_CAPTION_ZH, DETAIL3_CAPTION_EN,
         DETAIL3_BULLETS, frame_side="left",
+    )
+    detail4 = make_detail_wide(
+        completion, font_path, DETAIL4_CAPTION_ZH, DETAIL4_CAPTION_EN,
+    )
+    detail5 = make_detail_side(
+        settings_top, font_path, DETAIL5_CAPTION_ZH, DETAIL5_CAPTION_EN,
+        DETAIL5_BULLETS, frame_side="right",
     )
 
     icon = None
@@ -658,6 +693,8 @@ def main(argv: list[str] | None = None) -> int:
         (detail1, out_dir / "detail-1.jpg", (W, H)),
         (detail2, out_dir / "detail-2.jpg", (W, H)),
         (detail3, out_dir / "detail-3.jpg", (W, H)),
+        (detail4, out_dir / "detail-4.jpg", (W, H)),
+        (detail5, out_dir / "detail-5.jpg", (W, H)),
         (square, out_dir / "square-poster-1024.jpg", (SQUARE, SQUARE)),
     ]
     ok = True
@@ -667,7 +704,12 @@ def main(argv: list[str] | None = None) -> int:
             size_ok = check.size == expected_size
         size_ok = size_ok and nbytes <= MAX_JPG_BYTES
         ok = ok and size_ok
-        print(f"[{'ok' if size_ok else 'FAIL'}] {path.relative_to(root)} "
+        try:
+            display_path = path.relative_to(root)
+        except ValueError:
+            # --out-dir may point outside --root; fall back to the absolute path.
+            display_path = path
+        print(f"[{'ok' if size_ok else 'FAIL'}] {display_path} "
               f"{expected_size[0]}x{expected_size[1]} JPEG {nbytes // 1024} KiB (limit 5 MiB)")
     if not ok:
         print("ERROR: poster pipeline verification failed.", file=sys.stderr)

@@ -3,6 +3,7 @@ package io.github.boulea7.cloudbreath.screenshot
 import io.github.boulea7.cloudbreath.core.AppLocale
 import io.github.boulea7.cloudbreath.core.BreathMode
 import io.github.boulea7.cloudbreath.core.Clock
+import io.github.boulea7.cloudbreath.core.CloudbreathSettings
 import io.github.boulea7.cloudbreath.core.JournalRepository
 import io.github.boulea7.cloudbreath.core.Phase
 import io.github.boulea7.cloudbreath.core.SessionPrograms
@@ -27,6 +28,12 @@ import java.time.ZoneId
  *    cloud expanded);
  *  - [programController] drives the bedtime sequence past its 3-minute
  *    boundary and parks 2.8 s into the 4-7-8 second segment (序列 2/2 capsule);
+ *  - [completedController] runs three real sessions across 2 days and ends on
+ *    the natural-completion panel (3-day streak / 13 minutes / month days);
+ *  - [pausedController] freezes the mid-inhale 4-7-8 session via pause;
+ *  - [accessibilitySettingsController] shows the settings top with Chinese,
+ *    opaque glass, large text and reduced motion;
+ *  - [emptyJournalController] is a fresh controller with no check-ins;
  *  - [settingsController] configures the three-channel soundscape mix so the
  *    scrolled settings panel shows Rain / Forest birds / Wind with volumes;
  *  - [journalController] runs 22 real sessions across 12 consecutive days
@@ -187,6 +194,79 @@ object StoreScreenFixtures {
         }
         return controller
     }
+
+    /**
+     * Three real natural sessions on 2 days ago / yesterday / today through the
+     * controller pipeline (RESONANT 3 min, BOX 5 min, FOUR_SEVEN_EIGHT 5 min),
+     * ending with the natural-completion panel. With the fixed machine date
+     * 2026-12-04 the panel summary is streak 3 / total 13 minutes / month
+     * days 3; around a month boundary only `natural` / non-null info is
+     * asserted here and the PNG is inspected visually.
+     */
+    fun completedController(): CloudbreathController {
+        val today = LocalDate.now(zone)
+        val clock = MutableClock(epochAt(today.minusDays(2), 19, 0))
+        val controller = CloudbreathController(
+            injectedClock = clock,
+            testRepository = JournalRepository(store = null),
+            testMainPoster = { runnable -> runnable.run() },
+        )
+
+        val plan = listOf(
+            Triple(today.minusDays(2), BreathMode.RESONANT, 3),
+            Triple(today.minusDays(1), BreathMode.BOX, 5),
+            Triple(today, BreathMode.FOUR_SEVEN_EIGHT, 5),
+        )
+        plan.forEach { (date, mode, minutes) ->
+            clock.now = epochAt(date, 19, 0)
+            controller.selectMode(mode)
+            controller.selectDurationMinutes(minutes)
+            controller.startSession()
+            // Cross the planned duration with a small overshoot so the
+            // half-open timeline settles the natural completion exactly.
+            clock.now = clock.now + minutes * 60_000L + COMPLETION_OVERSHOOT_MS
+            controller.pump()
+            check(controller.sessionStatus == SessionStatus.COMPLETED) {
+                "completed fixture $mode/${minutes}min did not complete: ${controller.sessionStatus}"
+            }
+        }
+
+        check(controller.completionInfo != null && controller.completionInfo!!.natural) {
+            "completed fixture must expose a natural completion panel"
+        }
+        return controller
+    }
+
+    /** The [inhaleController] state frozen by a real pause: PAUSED + INHALE. */
+    fun pausedController(): CloudbreathController {
+        val controller = inhaleController()
+        controller.pauseSession()
+        check(controller.sessionStatus == SessionStatus.PAUSED) {
+            "paused fixture must be PAUSED, was ${controller.sessionStatus}"
+        }
+        check(controller.frame?.phase == Phase.INHALE) {
+            "paused fixture frame must stay INHALE, was ${controller.frame?.phase}"
+        }
+        return controller
+    }
+
+    /** Settings top in the accessibility showcase: Chinese, opaque glass, large text, reduced motion. */
+    fun accessibilitySettingsController(): CloudbreathController {
+        val controller = settingsController()
+        controller.updateSettings { current ->
+            current.copy(
+                locale = AppLocale.ZH_CN,
+                reduceTransparency = true,
+                textScale = CloudbreathSettings.TEXT_SCALE_LARGE,
+                reduceMotion = true,
+            )
+        }
+        return controller
+    }
+
+    /** Fresh controller with no sessions: empty journal state + empty current-month calendar. */
+    fun emptyJournalController(): CloudbreathController =
+        newController(MutableClock(System.currentTimeMillis()))
 
     private fun newController(clock: MutableClock): CloudbreathController =
         CloudbreathController(

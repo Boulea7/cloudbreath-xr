@@ -13,6 +13,7 @@ import io.github.boulea7.cloudbreath.core.AppLocale
 import io.github.boulea7.cloudbreath.i18n.CloudbreathStrings
 import io.github.boulea7.cloudbreath.state.CloudbreathController
 import io.github.boulea7.cloudbreath.ui.BreathStagePanel
+import io.github.boulea7.cloudbreath.ui.CompletionPanel
 import io.github.boulea7.cloudbreath.ui.JournalWindowContent
 import io.github.boulea7.cloudbreath.ui.SettingsSubwindowContent
 import org.junit.Assert.assertTrue
@@ -37,22 +38,33 @@ import java.io.FileInputStream
  *                                    (ConfigPanel 练习序列 group with the
  *                                    selected 睡前放松 card + sequence line;
  *                                    stage capsule 序列 2/2 · 4-7-8 呼吸)
+ *   real-stage-paused-zh.png         mid-inhale 4-7-8 frozen by pause
+ *                                    (已暂停 badge + frozen 吸气 / countdown 2)
+ *   real-completion-zh.png           CompletionPanel over the stage after
+ *                                    three real sessions (3-day streak,
+ *                                    13 minutes, month days, 再来一次/查看日历)
  *   real-settings-soundscape-zh.png  360x680dp settings Subwindow scrolled to
  *                                    the three-channel soundscape mix
- *   real-journal-calendar-zh.png     760x960dp second window with 12
+ *   real-settings-top-zh.png         settings top with Chinese, opaque glass,
+ *                                    Large text and reduced motion enabled
+ *   real-journal-calendar-zh.png     760x980dp second window with 12
  *                                    consecutive check-in days / 22 sessions,
  *                                    near-7-day trend card and bold checks
+ *   real-journal-empty-zh.png        same journal window with no sessions
+ *                                    (empty trend placeholders, empty month
+ *                                    calendar, empty recent-state copy)
  *   real-stage-ready-en.png          main stage in English locale
  *
- * The Spatial SDK panel/scene hosts (`DefaultWindowContainer` /
- * `WindowContainer`, the `Subwindow` wrapper, `Augment` ornament, navigator /
- * haptic / audio CompositionLocals and the frame pump) are intentionally not
- * rendered: the tests target the extracted inner content composables
- * ([BreathStagePanel], [SettingsSubwindowContent], [JournalWindowContent])
- * which are the exact trees inside the Spatial panels. All actions are empty
- * lambdas; sample state comes from [StoreScreenFixtures] through the real
- * controller / session / repository pipeline. Run via
- * `./gradlew :app:recordStoreScreens` to write directly into store/screens/.
+ * Ten @Test renders in total. The Spatial SDK panel/scene hosts
+ * (`DefaultWindowContainer` / `WindowContainer`, the `Subwindow` wrapper,
+ * `Augment` ornament, navigator / haptic / audio CompositionLocals and the
+ * frame pump) are intentionally not rendered: the tests target the extracted
+ * inner content composables ([BreathStagePanel], [CompletionPanel],
+ * [SettingsSubwindowContent], [JournalWindowContent]) which are the exact
+ * trees inside the Spatial panels. All actions are empty lambdas; sample
+ * state comes from [StoreScreenFixtures] through the real controller /
+ * session / repository pipeline. Run via `./gradlew :app:recordStoreScreens`
+ * to write directly into store/screens/.
  */
 @RunWith(RobolectricTestRunner::class)
 class StoreScreenScreenshotTest {
@@ -99,6 +111,36 @@ class StoreScreenScreenshotTest {
     fun realStageReadyEnglish() {
         val controller = StoreScreenFixtures.readyController(AppLocale.EN_US)
         captureStorePng("real-stage-ready-en.png") { StageCaptureHost(controller) }
+    }
+
+    @Test
+    @Config(qualifiers = STAGE_QUALIFIERS, application = Application::class)
+    fun realCompletionPanelChinese() {
+        val controller = StoreScreenFixtures.completedController()
+        captureStorePng("real-completion-zh.png") { CompletionCaptureHost(controller) }
+    }
+
+    @Test
+    @Config(qualifiers = STAGE_QUALIFIERS, application = Application::class)
+    fun realStagePausedChinese() {
+        val controller = StoreScreenFixtures.pausedController()
+        captureStorePng("real-stage-paused-zh.png") { StageCaptureHost(controller) }
+    }
+
+    @Test
+    @Config(qualifiers = SETTINGS_QUALIFIERS, application = Application::class)
+    fun realSettingsTopChinese() {
+        val controller = StoreScreenFixtures.accessibilitySettingsController()
+        captureStorePng("real-settings-top-zh.png") {
+            SettingsCaptureHost(controller, initialScrollPx = 0)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = JOURNAL_QUALIFIERS, application = Application::class)
+    fun realJournalEmptyChinese() {
+        val controller = StoreScreenFixtures.emptyJournalController()
+        captureStorePng("real-journal-empty-zh.png") { JournalCaptureHost(controller) }
     }
 
     private fun captureStorePng(fileName: String, content: @Composable () -> Unit) {
@@ -179,6 +221,37 @@ class StoreScreenScreenshotTest {
         }
     }
 
+    /**
+     * The exact main-window tree for the completion shot: the real
+     * [BreathStagePanel] behind the same [CompletionPanel] (with its own scrim)
+     * that [io.github.boulea7.cloudbreath.ui.BreathStageScreen] mounts when
+     * `controller.completionInfo != null`.
+     */
+    @Composable
+    private fun CompletionCaptureHost(controller: CloudbreathController) {
+        val copy = CloudbreathStrings.forLocale(controller.settings.locale)
+        Box(modifier = Modifier.fillMaxSize()) {
+            StoreBackdrop(modifier = Modifier.fillMaxSize())
+            BreathStagePanel(
+                controller = controller,
+                copy = copy,
+                onOpenJournal = { },
+                onToggleLocale = { },
+                onOpenSettings = { },
+                onCloudToggle = { },
+                onEnd = { },
+                onConfigCommit = { },
+            )
+            CompletionPanel(
+                controller = controller,
+                copy = copy,
+                onPlayAgain = { },
+                onViewJournal = { },
+                onDone = { },
+            )
+        }
+    }
+
     @Composable
     private fun SettingsCaptureHost(controller: CloudbreathController, initialScrollPx: Int) {
         val copy = CloudbreathStrings.forLocale(controller.settings.locale)
@@ -201,7 +274,7 @@ class StoreScreenScreenshotTest {
         Box(modifier = Modifier.fillMaxSize()) {
             StoreBackdrop(modifier = Modifier.fillMaxSize())
             // Exact content tree used inside the independent cloudbreath_journal
-            // WindowContainer (defaultSize 760x960dp in Main.kt).
+            // WindowContainer (defaultSize 760x980dp in Main.kt).
             JournalWindowContent(
                 controller = controller,
                 copy = copy,
@@ -215,7 +288,7 @@ class StoreScreenScreenshotTest {
         // CloudbreathTokens, at xhdpi (density 2.0 -> dp sizes render 2x px).
         private const val STAGE_QUALIFIERS = "w1120dp-h680dp-xhdpi"
         private const val SETTINGS_QUALIFIERS = "w360dp-h680dp-xhdpi"
-        private const val JOURNAL_QUALIFIERS = "w760dp-h960dp-xhdpi"
+        private const val JOURNAL_QUALIFIERS = "w760dp-h980dp-xhdpi"
 
         // Scroll the settings column (~620dp of language/text/toggle/cue rows)
         // down to the 音景混音 section; px at xhdpi density 2.0. Tuned against

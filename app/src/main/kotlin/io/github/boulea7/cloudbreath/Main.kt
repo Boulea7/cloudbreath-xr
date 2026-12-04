@@ -64,9 +64,11 @@ fun mainApp(scope: SpatialAppScope) =
             // Enlarged from 720x820 so the first rendered screen fits the
             // four metrics, the near-7-day trend card, the full six-week
             // calendar and at least one complete recent-record row (screenshot
-            // qualifier w760dp-h960dp-xhdpi -> 1520x1920 PNG; 940 clipped the
-            // first row's subtitle in the committed render).
-            defaultSize = WindowContainerSize(width = 760.dp, height = 960.dp, depth = 0.dp),
+            // qualifier w760dp-h980dp-xhdpi -> 1520x1960 PNG). 940 clipped
+            // the first record row; 960 fit the records list but clipped the
+            // centered empty-state copy, so the documented 20dp steps landed
+            // at 980.
+            defaultSize = WindowContainerSize(width = 760.dp, height = 980.dp, depth = 0.dp),
             form = Form.Planar,
             worldScale = WorldScale.Dynamic,
             enableMaterialBackground = true,
