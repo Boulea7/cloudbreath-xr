@@ -395,13 +395,13 @@ DETAIL5_BULLETS = [
     "所有可点区域 ≥60dp，对勾与颜色双通道表达状态",
 ]
 
-DETAIL6_CAPTION_ZH = "多窗口呼吸伴侣 · 日历窗实时镜像当前相位"
-DETAIL6_CAPTION_EN = "Multi-window breath companion · live phase in the journal"
+DETAIL6_CAPTION_ZH = "多窗口呼吸伴侣 · 镜像相位并跨窗暂停/继续"
+DETAIL6_CAPTION_EN = "Multi-window breath companion · mirror and control across windows"
 DETAIL6_BULLETS = [
     "打卡日历第二窗口顶部新增 slim 呼吸伴侣条：吸 / 停 / 呼相位、剩余秒数与相位进度",
-    "与主窗口共用同一个 CloudbreathController 状态源，主窗口帧泵驱动，两窗实时一致",
-    "练习未运行时伴侣条自动隐藏；暂停时云点停脉冲并显示已暂停",
-    "无需任何新权限：纯 Compose 状态共享，不新增网络或传感器访问",
+    "与主窗口共用同一个 CloudbreathController：相位实时镜像，条尾按钮可跨窗暂停/继续",
+    "练习未运行时伴侣条自动隐藏；暂停时云点停脉冲、显示已暂停且按钮换播放 glyph",
+    "空日历记录卡提供「开始第一次呼吸」主 CTA；无需任何新权限，纯 Compose 状态共享",
 ]
 
 

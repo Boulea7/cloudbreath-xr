@@ -101,6 +101,8 @@ data class CloudbreathCopy(
     val calendarCellDescription: (Int, Int, Boolean) -> String,
     val recentTitle: String,
     val recentEmpty: String,
+    /** Primary CTA in the empty journal card that starts the first session. */
+    val journalEmptyCta: String,
     val recordCompletedTag: String,
     val recordEarlyTag: String,
     val recordDate: (String) -> String,
@@ -248,6 +250,7 @@ object CloudbreathStrings {
         },
         recentTitle = "最近记录",
         recentEmpty = "完成第一次练习后，这里会出现打卡记录",
+        journalEmptyCta = "开始第一次呼吸",
         recordCompletedTag = "自然完成",
         recordEarlyTag = "提前结束",
         recordDate = { key ->
@@ -393,6 +396,7 @@ object CloudbreathStrings {
         },
         recentTitle = "Recent sessions",
         recentEmpty = "Complete your first session and your check-ins will appear here.",
+        journalEmptyCta = "Start your first breath",
         recordCompletedTag = "Completed",
         recordEarlyTag = "Early end",
         recordDate = { key ->

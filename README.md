@@ -24,9 +24,12 @@ Space/Enter、数字键 1/2/3、C/S/Esc）。主窗口左侧配置面板底部�
 练习完成自动打卡；独立第二窗口
 `cloudbreath_journal`（默认 760×980 dp）顶部有一条 slim「实时呼吸伴侣条」，与主窗口
 共享同一个 `CloudbreathController` 状态源，实时镜像 吸/停/呼 相位、本阶段剩余秒数、
-相位进度与脉冲云点（暂停时冻结，未在练习时隐藏）；窗口内另提供近 7 天练习趋势柱卡、
+相位进度与脉冲云点（暂停时冻结；READY/完成时隐藏）；条尾的品牌蓝按钮可直接暂停/继续
+同一练习（glyph 与 contentDescription 随 RUNNING/PAUSED 切换），空日历记录卡内的
+「开始第一次呼吸」主按钮可从日历窗启动练习，日历窗内焦点不在控件上时按 Space 也可
+全局切换；窗口内另提供近 7 天练习趋势柱卡、
 月历打卡（五档强度、粗对勾、今天标记）、连续天数、累计分钟 / 次数、本月天数与最近记录，
-与主窗口共享同一个状态控制器，打卡后两窗口实时同步。
+与主窗口共享同一个状态控制器，打卡与控制动作在两窗口间实时联动。
 
 **离线、无账号、无数据收集、不申请 INTERNET 或任何运行时敏感权限**；设置存
 `SharedPreferences("cloudbreath_settings")`，打卡数据以 `org.json` + 原子文件写存于
@@ -84,7 +87,7 @@ PICO Space Pro（PICO OS 6）上补拍 2560×1440、JPG/PNG、单张 ≤5 MiB �
 | 主窗口 `MainPlanarWindow`（默认 1120×680 dp，`Form.Planar`） | 顶部品牌与「打卡日历 / 语言 / 设置」；左侧配置面板：可滚动列含顶部「练习序列」组（睡前放松 / 快速重置 / 深度睡眠 / 考前镇定 / 专注准备五张序列卡，3+2 FlowRow 网格 + 选中序列文案）、三模式卡、3/5/10/15/20 五档时长 FlowRow 芯片（默认一行、特大字号换行）、音景 无/雨/鸟鸣/风 分段与所选通道音量（滚动区底部有 subtle 淡入），面板底部固定紧凑「提示音」开关 + 音量行（首屏 scroll=0 即可见）；中央云舞台（Canvas 云、相位名、44sp 倒计时、序列分段胶囊、暂停徽标、剩余 mm:ss、总进度条、周期数）；主 CTA（开始/暂停/继续）与「结束」；底部 `Augment` 状态胶囊 + 语言快切 |
 | 结束确认卡（主窗口内模态） | 「结束本次练习？已练习 mm:ss，将记入打卡」；「继续练习」（主）与「结束并记录」（柔红语义面，24dp 间距） |
 | 完成面板（主窗口内模态） | 自然完成 / 提前记录文案、模式与时长（或实际秒数）、连续天数 / 累计分钟 / 本月天数；「再来一次」「查看打卡日历」「返回」 |
-| 第二窗口 `cloudbreath_journal`（默认 760×980 dp，独立 `WindowContainer`） | 顶部固定 slim「实时呼吸伴侣条」（脉冲云点 + 吸/停/呼相位 + 剩余秒数 + 相位进度，读共享 `controller.frame`，无会话时隐藏）；标题 + 关闭；四个大数字指标；近 7 天练习分钟趋势柱卡（今天为品牌蓝、零值日发丝占位、每柱语义描述）；周一起始 6×7 月历（五档云蓝强度、粗对勾 + 填充 + 日期数字、今天渐变 rim、可翻历史月不可翻未来、禁用下月箭头清晰可辨）；最近 20 条 `LazyColumn` 记录与空状态 |
+| 第二窗口 `cloudbreath_journal`（默认 760×980 dp，独立 `WindowContainer`） | 顶部固定 slim「实时呼吸伴侣条」（脉冲云点 + 吸/停/呼相位 + 剩余秒数 + 相位进度，读共享 `controller.frame`，无会话时隐藏；条尾品牌蓝 `IconButton` 随 RUNNING/PAUSED 切换 PlayerPause/PlayerPlay glyph 与暂停/继续语义，可跨窗控制同一练习，独立可聚焦语义节点）；标题 + 关闭；四个大数字指标；近 7 天练习分钟趋势柱卡（今天为品牌蓝、零值日发丝占位、每柱语义描述）；周一起始 6×7 月历（五档云蓝强度、粗对勾 + 填充 + 日期数字、今天渐变 rim、可翻历史月不可翻未来、禁用下月箭头清晰可辨）；最近 20 条 `LazyColumn` 记录与空状态（空记录卡内居中「开始第一次呼吸」主色 CTA，直接 `startSession()`） |
 | 设置 `Subwindow`（右侧 360dp） | 语言、减少透明度、字号三档、减少动效、触觉、提示音开关/音量、三音景通道音量、数据与隐私说明、清空全部打卡（二次确认）、关于（版本 / MIT / CC0 致谢） |
 | `Augment` 底部胶囊 | 状态文案（准备就绪 / 练习中 mm:ss / 已暂停 / 已打卡）+ 语言快捷切换 |
 | 恢复提示条 | journal 主文件损坏从备份恢复 / 隔离重置 / 高版本 schema 只读错误 |
@@ -99,7 +102,10 @@ PICO Space Pro（PICO OS 6）上补拍 2560×1440、JPG/PNG、单张 ≤5 MiB �
 - Android 13+ 返回（含手柄 B/Y、Esc）优先级：清空确认 → 结束确认 → 设置 Subwindow →
   进行中会话的结束确认 → 完成面板 → READY → 关闭应用；日历窗内 Esc/C 关闭。
 - 多窗口：主窗口按钮经 `LocalSpatialNavigator.openWindowContainer("cloudbreath_journal", …)`
-  打开；窗口稳定 id 单例；第二窗口只读 `CloudbreathController.journalView`。
+  打开；窗口稳定 id 单例；第二窗口与主窗口共享同一个 `CloudbreathController`——日历窗
+  不仅订阅 `journalView` 实时同步打卡，伴侣条尾部暂停/继续按钮、空日历「开始第一次呼吸」
+  CTA 与 bubble 阶段 Space 还能反向控制同一会话（开始/暂停/继续），真机路径带触觉与
+  选择音反馈，JVM 截图宿主直接传控制器 lambda。
 
 ## 工程结构
 
@@ -118,15 +124,16 @@ app/src/main/kotlin/io/github/boulea7/cloudbreath/
   ui/          BreathStageScreen / BreathCompanionBar / JournalWindow /
                SettingsSubwindow / CloudCanvas（原创云）/ CloudIcons（原创矢量）/ CloudControls / Overlays
 app/src/main/assets/audio/  5 个 CC0 OGG（见 ASSET_CREDITS.md）
-app/src/test/.../            130 个测试（app/build/test-results XML 实测 0 失败/错误/跳过）：
-                             119 个 core/state/ui 纯 JVM 单测（core 11 类 101 个，含 codec
-                             数值归一；state 3 类 11 个，含 46 模拟分钟固定种子浸泡
-                             SoakSimulationTest；伴侣条相位映射 7 个；相位常量/周期、序列分段
+app/src/test/.../            135 个测试（app/build/test-results XML 实测 0 失败/错误/跳过）：
+                             123 个 core/state/ui 纯 JVM 单测（core 11 类 102 个，含 codec
+                             数值归一与五个序列的半开边界；state 4 类 14 个，含 46 模拟分钟
+                             固定种子浸泡 SoakSimulationTest 与 JournalControlWiring 跨窗
+                             暂停/继续/CTA 契约；伴侣条相位映射 7 个；相位常量/周期、序列分段
                              边界、暂停不计、streak、近 7 天聚合、日历档位、JSON 增量字段与恢复、
                              设置归一化、完成竞态与写队列等），
-                             另 11 个 screenshot Roborazzi/Robolectric 真实 Compose 渲染测试
-                             （READY 中英、吸气、练习序列、暂停、完成面板、音景设置、
-                             无障碍设置顶部、打卡日历、日历伴侣条、空日历）
+                             另 12 个 screenshot Roborazzi/Robolectric 真实 Compose 渲染测试
+                             （READY 中英、吸气、睡前序列、深度睡眠 READY、暂停、完成面板、
+                             音景设置、无障碍设置顶部、打卡日历、日历伴侣条控制条、空日历 CTA）
 ```
 
 ## 构建与验证（本机）

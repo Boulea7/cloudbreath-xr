@@ -41,6 +41,7 @@ import com.pico.spatial.ui.design.icons.PicoIcons
 import com.pico.spatial.ui.design.icons.outlined.ArrowLeft
 import com.pico.spatial.ui.design.icons.outlined.ArrowRight
 import com.pico.spatial.ui.platform.containers.LocalSpatialNavigator
+import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import io.github.boulea7.cloudbreath.core.BreathMode
 import io.github.boulea7.cloudbreath.core.CalendarMonth
@@ -50,6 +51,8 @@ import io.github.boulea7.cloudbreath.core.JournalStats
 import io.github.boulea7.cloudbreath.core.MonthCell
 import io.github.boulea7.cloudbreath.i18n.CloudbreathCopy
 import io.github.boulea7.cloudbreath.i18n.CloudbreathStrings
+import io.github.boulea7.cloudbreath.spatial.rememberSpatialAudioCuePlayer
+import io.github.boulea7.cloudbreath.spatial.rememberSpatialHapticFeedback
 import io.github.boulea7.cloudbreath.state.CloudbreathController
 import io.github.boulea7.cloudbreath.tokens.CloudbreathTokens
 import io.github.boulea7.cloudbreath.tokens.cloudGlassSurface
@@ -69,6 +72,23 @@ const val CLOUDBREATH_JOURNAL_ID: String = "cloudbreath_journal"
 fun JournalWindow(controller: CloudbreathController) {
     val copy = CloudbreathStrings.forLocale(controller.settings.locale)
     val navigator = LocalSpatialNavigator.current
+    val haptic = rememberSpatialHapticFeedback()
+    val audioCue = rememberSpatialAudioCuePlayer()
+
+    // The journal window controls the SAME shared session as the main window;
+    // deliberate button commits get the same haptic/selection cue as the main
+    // stage. The Spatial locals are provided by the second WindowContainer's
+    // composition in Main.kt; the helpers no-op defensively off-device.
+    val toggleWithFeedback = {
+        if (controller.settings.hapticsEnabled) haptic.confirmSelection()
+        audioCue.playSelectionCue()
+        controller.toggleSession()
+    }
+    val startWithFeedback = {
+        if (controller.settings.hapticsEnabled) haptic.confirmSelection()
+        audioCue.playSelectionCue()
+        controller.startSession()
+    }
 
     fun closeJournal() {
         runCatching {
@@ -94,6 +114,8 @@ fun JournalWindow(controller: CloudbreathController) {
         controller = controller,
         copy = copy,
         onClose = ::closeJournal,
+        onToggleSession = toggleWithFeedback,
+        onStartFirst = startWithFeedback,
     )
 }
 
@@ -110,6 +132,8 @@ internal fun JournalWindowContent(
     controller: CloudbreathController,
     copy: CloudbreathCopy,
     onClose: () -> Unit,
+    onToggleSession: () -> Unit = {},
+    onStartFirst: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val ts = controller.settings.textScale
@@ -154,6 +178,22 @@ internal fun JournalWindowContent(
                     else -> false
                 }
             }
+            // Bubble-phase Space global toggle, matching the main stage's
+            // convention: a focused month arrow / close / companion button /
+            // empty-state CTA consumes Space itself to activate; this handler
+            // only toggles the shared session when no focused control handled
+            // the key, so it never hijacks the calendar paging buttons.
+            .onKeyEvent { event ->
+                val native = event.nativeKeyEvent
+                if (native.action != android.view.KeyEvent.ACTION_DOWN) return@onKeyEvent false
+                if (native.repeatCount != 0) return@onKeyEvent false
+                if (native.keyCode == AndroidKeyEvent.KEYCODE_SPACE) {
+                    onToggleSession()
+                    true
+                } else {
+                    false
+                }
+            }
             .padding(CloudbreathTokens.WindowPadding)
             .cloudGlassSurface(
                 shape = RoundedCornerShape(CloudbreathTokens.RadiusWindow),
@@ -174,6 +214,7 @@ internal fun JournalWindowContent(
                 textScale = ts,
                 opaque = opaque,
                 reduceMotion = controller.settings.reduceMotion,
+                onToggleSession = onToggleSession,
             )
         }
 
@@ -429,13 +470,37 @@ internal fun JournalWindowContent(
                         .padding(CloudbreathTokens.CardPadding),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(
-                        text = copy.recentEmpty,
-                        fontSize = CloudbreathTokens.scaled(CloudbreathTokens.BodySize, ts),
-                        fontWeight = CloudbreathTokens.BodyWeight,
-                        color = CloudbreathTokens.TextMuted,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    )
+                    // Empty calendar is also the first-practice entry point:
+                    // the primary CTA starts the shared session directly from
+                    // this window (same controller as the main stage).
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(CloudbreathTokens.GapMin),
+                    ) {
+                        Text(
+                            text = copy.recentEmpty,
+                            fontSize = CloudbreathTokens.scaled(CloudbreathTokens.BodySize, ts),
+                            fontWeight = CloudbreathTokens.BodyWeight,
+                            color = CloudbreathTokens.TextMuted,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        )
+                        Button(
+                            onClick = onStartFirst,
+                            modifier = Modifier.spatialHitTarget(),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = CloudbreathTokens.AccentSurface,
+                                contentColor = CloudbreathTokens.TextOnAccent,
+                            ),
+                        ) {
+                            Text(
+                                text = copy.journalEmptyCta,
+                                fontSize = CloudbreathTokens.scaled(CloudbreathTokens.MetaSize, ts),
+                                fontWeight = CloudbreathTokens.StrongWeight,
+                                color = CloudbreathTokens.TextOnAccent,
+                                maxLines = 1,
+                            )
+                        }
+                    }
                 }
             } else {
                 LazyColumn(

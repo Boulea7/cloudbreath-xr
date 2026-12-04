@@ -199,7 +199,7 @@
 ## 7. 复现与回归
 
 ```sh
-# 全量单测 + Debug 组装（含 SoakSimulationTest 与 11 张截图测试）
+# 全量单测 + Debug 组装（含 SoakSimulationTest 与 12 张截图测试）
 JAVA_HOME=$HOME/.local/share/mise/installs/java/temurin-21 \
 ANDROID_HOME=$HOME/Library/Android/sdk \
 ./gradlew --offline testDebugUnitTest assembleDebug

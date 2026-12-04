@@ -22,14 +22,20 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.pico.spatial.ui.design.ButtonDefaults
 import com.pico.spatial.ui.design.Icon
+import com.pico.spatial.ui.design.IconButton
 import com.pico.spatial.ui.design.Text
+import com.pico.spatial.ui.design.icons.PicoIcons
+import com.pico.spatial.ui.design.icons.outlined.PlayerPause
+import com.pico.spatial.ui.design.icons.outlined.PlayerPlay
 import io.github.boulea7.cloudbreath.core.BreathFrame
 import io.github.boulea7.cloudbreath.core.Phase
 import io.github.boulea7.cloudbreath.core.SessionStatus
 import io.github.boulea7.cloudbreath.i18n.CloudbreathCopy
 import io.github.boulea7.cloudbreath.tokens.CloudbreathTokens
 import io.github.boulea7.cloudbreath.tokens.cloudGlassSurface
+import io.github.boulea7.cloudbreath.tokens.spatialHitTarget
 
 /** Coarse three-way phase shown by the cross-window companion strip. */
 enum class CompanionPhaseKind { INHALE, HOLD, EXHALE }
@@ -88,7 +94,11 @@ object BreathCompanionMapper {
  * shared controller state: a small pulsing cloud dot (static while paused or
  * with reduced motion), the localized phase label (吸气 / 屏息 / 呼气), the
  * remaining phase seconds and a thin phase-progress bar, plus a paused tag.
- * The whole strip is one merged semantics node.
+ * The state cluster is one merged semantics node; when [onToggleSession] is
+ * supplied the bar tail renders an independent brand-blue pause/resume
+ * IconButton so the calendar window can control the SAME session
+ * cross-window (the button is its own focusable semantics node, not swallowed
+ * by the row's merged description).
  */
 @Composable
 fun BreathCompanionBar(
@@ -97,6 +107,7 @@ fun BreathCompanionBar(
     textScale: Float,
     opaque: Boolean,
     reduceMotion: Boolean,
+    onToggleSession: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val phaseLabel = BreathCompanionMapper.phaseLabel(copy, snapshot.kind)
@@ -108,45 +119,73 @@ fun BreathCompanionBar(
                 fill = CloudbreathTokens.GlassPill,
                 opaque = opaque,
             )
-            .padding(horizontal = 14.dp, vertical = 7.dp)
-            .semantics(mergeDescendants = true) {
-                this.contentDescription = copy.companionA11y(phaseLabel, snapshot.phaseRemainingSeconds)
-            },
+            .padding(horizontal = 14.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        CompanionPulseDot(active = !snapshot.paused && !reduceMotion)
-        Text(
-            text = phaseLabel,
-            fontSize = CloudbreathTokens.scaled(CloudbreathTokens.MetaSize, textScale),
-            fontWeight = CloudbreathTokens.StrongWeight,
-            color = CloudbreathTokens.TextPrimary,
-            maxLines = 1,
-        )
-        Text(
-            text = copy.companionSeconds(snapshot.phaseRemainingSeconds),
-            fontSize = CloudbreathTokens.scaled(CloudbreathTokens.MetaSize, textScale),
-            fontWeight = CloudbreathTokens.StrongWeight,
-            color = CloudbreathTokens.AccentInk,
-            maxLines = 1,
-        )
-        CompanionPhaseBar(
-            progress = snapshot.phaseProgress,
-            modifier = Modifier.weight(1f),
-        )
-        if (snapshot.paused) {
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .semantics(mergeDescendants = true) {
+                    this.contentDescription = copy.companionA11y(phaseLabel, snapshot.phaseRemainingSeconds)
+                },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            CompanionPulseDot(active = !snapshot.paused && !reduceMotion)
             Text(
-                text = copy.pausedBadge,
+                text = phaseLabel,
+                fontSize = CloudbreathTokens.scaled(CloudbreathTokens.MetaSize, textScale),
+                fontWeight = CloudbreathTokens.StrongWeight,
+                color = CloudbreathTokens.TextPrimary,
+                maxLines = 1,
+            )
+            Text(
+                text = copy.companionSeconds(snapshot.phaseRemainingSeconds),
                 fontSize = CloudbreathTokens.scaled(CloudbreathTokens.MetaSize, textScale),
                 fontWeight = CloudbreathTokens.StrongWeight,
                 color = CloudbreathTokens.AccentInk,
                 maxLines = 1,
-                modifier = Modifier
-                    .background(
-                        color = CloudbreathTokens.AccentSoft,
-                        shape = RoundedCornerShape(CloudbreathTokens.RadiusPill),
-                    )
-                    .padding(horizontal = 10.dp, vertical = 3.dp),
+            )
+            CompanionPhaseBar(
+                progress = snapshot.phaseProgress,
+                modifier = Modifier.weight(1f),
+            )
+            if (snapshot.paused) {
+                Text(
+                    text = copy.pausedBadge,
+                    fontSize = CloudbreathTokens.scaled(CloudbreathTokens.MetaSize, textScale),
+                    fontWeight = CloudbreathTokens.StrongWeight,
+                    color = CloudbreathTokens.AccentInk,
+                    maxLines = 1,
+                    modifier = Modifier
+                        .background(
+                            color = CloudbreathTokens.AccentSoft,
+                            shape = RoundedCornerShape(CloudbreathTokens.RadiusPill),
+                        )
+                        .padding(horizontal = 10.dp, vertical = 3.dp),
+                )
+            }
+        }
+        IconButton(
+            onClick = { onToggleSession?.invoke() },
+            enabled = onToggleSession != null,
+            modifier = Modifier.spatialHitTarget(),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = CloudbreathTokens.AccentSurface,
+                contentColor = CloudbreathTokens.TextOnAccent,
+            ),
+            shape = RoundedCornerShape(CloudbreathTokens.RadiusPill),
+        ) {
+            Icon(
+                imageVector = if (snapshot.paused) {
+                    PicoIcons.Outlined.PlayerPlay
+                } else {
+                    PicoIcons.Outlined.PlayerPause
+                },
+                contentDescription = if (snapshot.paused) copy.resume else copy.pause,
+                tint = CloudbreathTokens.TextOnAccent,
+                modifier = Modifier.size(22.dp),
             )
         }
     }

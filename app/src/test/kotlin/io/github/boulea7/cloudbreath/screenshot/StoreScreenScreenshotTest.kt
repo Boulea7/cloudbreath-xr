@@ -59,9 +59,10 @@ import java.io.FileInputStream
  *                                    a live 4-7-8 INHALE (吸气 + 2 秒 + phase
  *                                    bar + pulse cloud dot) from the shared
  *                                    controller; calendar + first record whole
- *   real-journal-empty-zh.png        same journal window with no sessions
- *                                    (empty trend placeholders, empty month
- *                                    calendar, empty recent-state copy)
+ *   real-journal-empty-zh.png        760x1040dp journal window with no
+ *                                    sessions (empty trend placeholders, empty
+ *                                    month calendar, empty recent-state copy
+ *                                    plus the centered 开始第一次呼吸 CTA)
  *   real-stage-ready-en.png          main stage in English locale
  *
  * Twelve @Test renders in total. The Spatial SDK panel/scene hosts
@@ -160,7 +161,7 @@ class StoreScreenScreenshotTest {
     }
 
     @Test
-    @Config(qualifiers = JOURNAL_QUALIFIERS, application = Application::class)
+    @Config(qualifiers = JOURNAL_EMPTY_QUALIFIERS, application = Application::class)
     fun realJournalEmptyChinese() {
         val controller = StoreScreenFixtures.emptyJournalController()
         captureStorePng("real-journal-empty-zh.png") { JournalCaptureHost(controller) }
@@ -297,11 +298,15 @@ class StoreScreenScreenshotTest {
         Box(modifier = Modifier.fillMaxSize()) {
             StoreBackdrop(modifier = Modifier.fillMaxSize())
             // Exact content tree used inside the independent cloudbreath_journal
-            // WindowContainer (defaultSize 760x980dp in Main.kt).
+            // WindowContainer (defaultSize 760x980dp in Main.kt). The control
+            // callbacks drive the real shared controller, matching the Spatial
+            // host's JournalWindow wiring (haptic/audio wrappers are host-only).
             JournalWindowContent(
                 controller = controller,
                 copy = copy,
                 onClose = { },
+                onToggleSession = { controller.toggleSession() },
+                onStartFirst = { controller.startSession() },
             )
         }
     }
@@ -316,6 +321,10 @@ class StoreScreenScreenshotTest {
         // is resizeType=Automatic, so a 1040dp-tall frame keeps the strip,
         // full six-week calendar and one complete recent row unclipped.
         private const val JOURNAL_COMPANION_QUALIFIERS = "w760dp-h1040dp-xhdpi"
+        // The empty shot's card now stacks the empty copy + the primary
+        // 开始第一次呼吸 CTA; the 980dp frame clipped the button, so it uses
+        // the same 1040dp height as the companion frame (1520x2080 PNG).
+        private const val JOURNAL_EMPTY_QUALIFIERS = "w760dp-h1040dp-xhdpi"
 
         // Scroll the settings column (~620dp of language/text/toggle/cue rows)
         // down to the 音景混音 section; px at xhdpi density 2.0. Tuned against
