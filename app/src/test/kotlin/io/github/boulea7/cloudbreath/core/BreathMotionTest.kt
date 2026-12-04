@@ -105,4 +105,57 @@ class BreathMotionTest {
         assertEqualsDelta(BreathMotion.SCALE_MIN, BreathMotion.scaleFor(Phase.EXHALE, 1.5))
         assertEquals(0.92, BreathMotion.READY_SCALE, 1e-12)
     }
+
+    @Test
+    fun readyPreviewEndpointsRestAtContractedPose() {
+        // Cycle start and end are both the idle contracted pose (seamless loop).
+        assertEquals(0.92f, BreathMotion.readyPreviewScale(0f), 1e-6f)
+        assertEquals(0.92f, BreathMotion.readyPreviewScale(1f), 1e-6f)
+        assertEqualsDelta(0.62, BreathMotion.readyPreviewGlow(0f))
+        assertEqualsDelta(0.62, BreathMotion.readyPreviewGlow(1f))
+    }
+
+    @Test
+    fun readyPreviewPeaksAtInhaleExhaleBoundary() {
+        val boundary = BreathMotion.READY_PREVIEW_INHALE_MS.toFloat() /
+            BreathMotion.READY_PREVIEW_PERIOD_MS
+        // At 5.5 s of the 10.9 s cycle the inhale is complete: scale 1.00,
+        // glow 0.85 (the upper band endpoints).
+        assertEquals(1.00f, BreathMotion.readyPreviewScale(boundary), 1e-6f)
+        assertEqualsDelta(0.85, BreathMotion.readyPreviewGlow(boundary))
+    }
+
+    @Test
+    fun readyPreviewStaysInsideSpecBandsAcrossTheCycle() {
+        var maxScale = 0f
+        var minScale = 2f
+        var maxGlow = 0.0
+        var minGlow = 2.0
+        for (i in 0..100) {
+            val p = i / 100f
+            val scale = BreathMotion.readyPreviewScale(p)
+            val glow = BreathMotion.readyPreviewGlow(p)
+            maxScale = maxOf(maxScale, scale)
+            minScale = minOf(minScale, scale)
+            maxGlow = maxOf(maxGlow, glow)
+            minGlow = minOf(minGlow, glow)
+            assertTrue("scale out of [0.92,1.00] at p=$p: $scale", scale in 0.92f..1.00f)
+            assertTrue("glow out of [0.62,0.85] at p=$p: $glow", glow in 0.62..0.85)
+        }
+        // The 0.01 grid misses the exact 5.5/10.9 peak (covered exactly by
+        // readyPreviewPeaksAtInhaleExhaleBoundary); the sampled scan must still
+        // reach within 1e-3 of the band maxima, while the endpoints are hit
+        // exactly at p=0 and p=1.
+        assertEquals(1.00f, maxScale, 1e-3f)
+        assertEquals(0.92f, minScale, 1e-6f)
+        assertEquals(0.85, maxGlow, 1e-3)
+        assertEqualsDelta(0.62, minGlow)
+    }
+
+    @Test
+    fun readyPreviewProgressIsClamped() {
+        assertEquals(0.92f, BreathMotion.readyPreviewScale(-0.4f), 1e-6f)
+        assertEquals(0.92f, BreathMotion.readyPreviewScale(1.7f), 1e-6f)
+        assertEqualsDelta(0.62, BreathMotion.readyPreviewGlow(2.0f))
+    }
 }

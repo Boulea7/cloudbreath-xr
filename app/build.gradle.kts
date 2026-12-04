@@ -131,6 +131,11 @@ tasks.withType<Test>().configureEach {
         "--add-opens=java.base/java.lang=ALL-UNNAMED",
         "--add-opens=java.base/java.util=ALL-UNNAMED",
     )
+    // The Roborazzi/Robolectric screenshot tests rasterize real Compose trees
+    // (13 screens in one fork); the plain unit-test gate runs the same suite
+    // into build/store-screens, so give the worker the same 2 GiB heap as the
+    // recordStoreScreens task to avoid heap OOM under parallel machine load.
+    maxHeapSize = "2048m"
     // Roborazzi only rasterizes when the task type is Record/Verify; without
     // the Roborazzi Gradle plugin these properties are not set and
     // captureRoboImage() silently no-ops. The screenshot tests always capture

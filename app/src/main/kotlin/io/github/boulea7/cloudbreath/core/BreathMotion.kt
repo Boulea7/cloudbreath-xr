@@ -68,4 +68,49 @@ object BreathMotion {
 
     /** `e = 0.5 - 0.5*cos(pi*p)`: zero-slope at both endpoints. */
     fun sineEaseInOut(p: Double): Double = 0.5 - 0.5 * cos(PI * p.coerceIn(0.0, 1.0))
+
+    // ------------------------------------------------------------------
+    // READY idle breathing preview (interaction U5 / P2-7)
+    // ------------------------------------------------------------------
+    /**
+     * One decorative READY preview cycle mirrors the resonant rhythm
+     * (inhale 5.5 s / exhale 5.4 s = 10.9 s). It is pure decoration: it
+     * never writes session time and never triggers cues / check-ins.
+     */
+    const val READY_PREVIEW_PERIOD_MS: Long = 10_900L
+    const val READY_PREVIEW_INHALE_MS: Long = 5_500L
+
+    /** Preview scale band, narrower than the practice envelope (0.88..1.10). */
+    const val READY_PREVIEW_SCALE_MIN: Double = 0.92
+    const val READY_PREVIEW_SCALE_MAX: Double = 1.00
+
+    /** Preview halo alpha band around the old static 0.72 idle glow. */
+    const val READY_PREVIEW_GLOW_MIN: Double = 0.62
+    const val READY_PREVIEW_GLOW_MAX: Double = 0.85
+
+    /**
+     * Fullness for a linear cycle progress [progress] in `[0,1]`: the first
+     * 5.5/10.9 is the sine-eased inhale (0 -> 1), the remainder the reverse
+     * exhale (1 -> 0). Both cycle endpoints rest at the contracted pose, so a
+     * Restart-repeat linear driver loops seamlessly.
+     */
+    fun readyPreviewFullness(progress: Float): Double {
+        val p = progress.coerceIn(0f, 1f).toDouble()
+        val inhaleFraction = READY_PREVIEW_INHALE_MS.toDouble() / READY_PREVIEW_PERIOD_MS
+        return if (p <= inhaleFraction) {
+            sineEaseInOut(p / inhaleFraction)
+        } else {
+            1.0 - sineEaseInOut((p - inhaleFraction) / (1.0 - inhaleFraction))
+        }
+    }
+
+    /** READY preview cloud scale mapped from cycle progress into [0.92, 1.00]. */
+    fun readyPreviewScale(progress: Float): Float =
+        (READY_PREVIEW_SCALE_MIN +
+            (READY_PREVIEW_SCALE_MAX - READY_PREVIEW_SCALE_MIN) * readyPreviewFullness(progress)).toFloat()
+
+    /** READY preview halo alpha mapped from cycle progress into [0.62, 0.85]. */
+    fun readyPreviewGlow(progress: Float): Double =
+        READY_PREVIEW_GLOW_MIN +
+            (READY_PREVIEW_GLOW_MAX - READY_PREVIEW_GLOW_MIN) * readyPreviewFullness(progress)
 }

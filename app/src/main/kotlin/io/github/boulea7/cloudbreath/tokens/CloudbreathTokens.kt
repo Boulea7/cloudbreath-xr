@@ -194,9 +194,13 @@ object CloudbreathTokens {
     // 8. Original cloud palette (Compose Canvas stage)
     // ------------------------------------------------------------------
     val CloudWhiteTop: Color = Color(0xFFFFFFFF)
+    /** Mid cool-white stop for the three-stage cloud body volume gradient. */
+    val CloudWhiteMid: Color = Color(0xFFF4F8FF)
     val CloudWhiteBottom: Color = Color(0xFFE9F0FC)
     val CloudShade: Color = Color(0x144A63E8)
     val CloudRim: Color = Color(0xFFDCE8FF)
+    /** Neutral warm-grey contact shadow under the cloud (replaces the blue "puddle"). */
+    val CloudContactShade: Color = Color(0xFF5E5240)
     val CloudHaloInner: Color = Color(0xE6FFFFFF)
     val CloudHaloOuter: Color = Color(0x59C9D8FF)
 
@@ -240,8 +244,11 @@ fun Modifier.spatialHitTarget(): Modifier =
 /**
  * White liquid-glass surface: soft warm shadow, clipped milk fill, upper-left
  * softbox and the 1dp reflective gradient rim. With [opaque] (Reduce
- * transparency) it renders a solid near-white fill with no translucency.
- * Never draws a black / dark-grey stroke.
+ * transparency) it renders a solid near-white fill; the opaque branch still
+ * keeps the soft elevation shadow and a 1dp warm hairline border (V10/G3: the
+ * old early return dropped both edge definition and shadow, which made the
+ * reduce-transparency detail-5 frame look flat). Never draws a black /
+ * dark-grey stroke.
  */
 fun Modifier.cloudGlassSurface(
     shape: Shape = RoundedCornerShape(CloudbreathTokens.RadiusPanel),
@@ -249,7 +256,21 @@ fun Modifier.cloudGlassSurface(
     opaque: Boolean = false,
     rim: Brush = CloudbreathTokens.EdgeLight,
 ): Modifier {
-    if (opaque) return this.clip(shape).background(fill.copy(alpha = 1f))
+    if (opaque) {
+        return this
+            .shadow(
+                elevation = 1.dp,
+                shape = shape,
+                clip = false,
+                // Same calibrated cool shadow colors as the translucent path;
+                // the spec's 10-digit literals collapse to these ARGB values.
+                ambientColor = Color(0x221B2A4A),
+                spotColor = Color(0x2A1B2A4A),
+            )
+            .clip(shape)
+            .background(fill.copy(alpha = 1f))
+            .border(width = 1.dp, color = CloudbreathTokens.HairlineStrong, shape = shape)
+    }
     return this
         .shadow(2.dp, shape, clip = false, ambientColor = Color(0x221B2A4A), spotColor = Color(0x2A1B2A4A))
         .clip(shape)
