@@ -73,8 +73,8 @@ class BreathPatternsTest {
     }
 
     @Test
-    fun durationOptionsAreExactlyThreeFiveTen() {
-        assertEquals(listOf(3, 5, 10), BreathPatterns.DURATION_OPTIONS_MINUTES)
+    fun durationOptionsOfferFiveTiers() {
+        assertEquals(listOf(3, 5, 10, 15, 20), BreathPatterns.DURATION_OPTIONS_MINUTES)
         assertEquals(5, BreathPatterns.DEFAULT_DURATION_MINUTES)
     }
 

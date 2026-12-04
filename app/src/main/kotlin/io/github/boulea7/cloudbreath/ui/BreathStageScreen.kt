@@ -12,6 +12,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -391,21 +393,24 @@ internal fun BreathStagePanel(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(CloudbreathTokens.WindowPadding)
+            // 20dp outer inset (token WindowPadding is 24dp and stays used by
+            // the journal window): the five-program 3+2 grid added a full chip
+            // row, so the stage frame trades 4dp of outer margin for the
+            // duration tier row staying above the fold at 1120x680.
+            .padding(20.dp)
             .cloudGlassSurface(
                 shape = RoundedCornerShape(CloudbreathTokens.RadiusWindow),
                 fill = CloudbreathTokens.GlassWindow,
                 opaque = opaque,
             )
-            // Slightly tighter inner padding than the 24dp outer frame margin
-            // so the 1120x680 first screen keeps the config essentials visible.
-            // Slightly tighter inner vertical padding than the 16dp token so
-            // the 1120x680 first screen keeps the full config stack (including
-            // the program sequence line) above the pinned cue footer.
-            .padding(horizontal = CloudbreathTokens.PanelPadding, vertical = 12.dp),
-        // Tightened from GapMin(16) so the 1120x680 first screen keeps the
-        // whole config group stack above the pinned cue footer.
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            // Inner vertical padding tightened after the five-program grid:
+            // the first screen must still show the duration tier row above the
+            // pinned cue footer.
+            .padding(horizontal = CloudbreathTokens.PanelPadding, vertical = 6.dp),
+        // Tightened from GapMin(16) / 12 / 8 so the 1120x680 first screen keeps
+        // the whole config group stack (five-sequence grid + rhythm + duration)
+        // above the pinned cue footer.
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         TopBar(
             copy = copy,
@@ -674,6 +679,7 @@ private fun RecoveryBanner(
 /** Compact main-panel soundscape quick pick (SPEC §5.1 wireframe: 无/雨/鸟鸣/风). */
 private enum class SoundQuickChoice { NONE, RAIN, BIRDS, WIND }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ConfigPanel(
     controller: CloudbreathController,
@@ -692,8 +698,11 @@ private fun ConfigPanel(
                 fill = CloudbreathTokens.GlassCard,
                 opaque = opaque,
             )
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+            // Vertical padding tightened to 4dp so the taller five-program grid
+            // still leaves the duration row inside the scroll viewport at 0.
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+        // Tight gap between the scroll column and the pinned cue footer.
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         // The scrollable configuration groups occupy the remaining height; the
         // cue-sound compact row is a pinned footer below this box, so the
@@ -711,16 +720,26 @@ private fun ConfigPanel(
                     .verticalScroll(configScrollState),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-            // Guided sequences: two preset multi-segment programs composed only
+            // Guided sequences: five preset multi-segment programs composed only
             // from the three verified modes. The engine auto-switches rhythm at
             // each cumulative boundary; the stage bottom capsule shows the
             // current segment (序列 i/n · mode). Tapping the selected program
             // again clears the selection and returns to manual configuration.
+            // Five two-line chips no longer fit as equal-weight rows (a 4-char
+            // Chinese name would be clipped at ~77dp per chip), so they flow
+            // in a 3+2 grid with ~32% width each and wrap safely at large text.
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                CloudSectionLabel(copy.sectionPrograms, textScale)
-                Row(
+                CloudSectionLabel(
+                    copy.sectionPrograms,
+                    textScale,
+                    lineHeight = CloudbreathTokens.scaled(CloudbreathTokens.SectionSize, textScale) * 1.15f,
+                )
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(CloudbreathTokens.GapMin),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    // Tight 4dp row gap keeps the 3+2 grid within the first
+                    // screen's vertical budget; horizontal 6dp guards width.
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     SessionPrograms.ALL.forEach { program ->
                         ProgramSequenceChip(
@@ -736,7 +755,7 @@ private fun ConfigPanel(
                                 )
                                 onConfigCommit()
                             },
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.fillMaxWidth(0.32f),
                         )
                     }
                 }
@@ -746,6 +765,7 @@ private fun ConfigPanel(
                         Text(
                             text = sequence,
                             fontSize = CloudbreathTokens.scaled(CloudbreathTokens.MetaSize, textScale),
+                            lineHeight = CloudbreathTokens.scaled(CloudbreathTokens.MetaSize, textScale) * 1.2f,
                             fontWeight = CloudbreathTokens.BodyWeight,
                             color = CloudbreathTokens.TextMuted,
                             maxLines = 1,
@@ -755,8 +775,12 @@ private fun ConfigPanel(
             }
 
             // Rhythm: label + three 60dp cards in one tight group.
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                CloudSectionLabel(copy.sectionRhythm, textScale)
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                CloudSectionLabel(
+                    copy.sectionRhythm,
+                    textScale,
+                    lineHeight = CloudbreathTokens.scaled(CloudbreathTokens.SectionSize, textScale) * 1.15f,
+                )
                 BreathMode.entries.forEach { mode ->
                     ModeCard(
                         mode = mode,
@@ -773,12 +797,19 @@ private fun ConfigPanel(
                 }
             }
 
-            // Duration: 3/5/10 segmented row.
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                CloudSectionLabel(copy.sectionDuration, textScale)
-                Row(
+            // Duration: five tiers 3/5/10/15/20 as compact chips. They fit one
+            // row at the default scale (~359dp of ~408dp content width); the
+            // FlowRow wraps instead of clipping at the 1.3x text scale.
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                CloudSectionLabel(
+                    copy.sectionDuration,
+                    textScale,
+                    lineHeight = CloudbreathTokens.scaled(CloudbreathTokens.SectionSize, textScale) * 1.15f,
+                )
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(CloudbreathTokens.GapMin),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     BreathPatterns.DURATION_OPTIONS_MINUTES.forEach { minutes ->
                         CloudChoiceChip(
@@ -791,7 +822,6 @@ private fun ConfigPanel(
                                 controller.selectDurationMinutes(minutes)
                                 onConfigCommit()
                             },
-                            modifier = Modifier.weight(1f),
                             compact = true,
                         )
                     }
@@ -1064,7 +1094,9 @@ private fun ProgramSequenceChip(
             // Same readability rule as ModeCard / CloudChoiceChip: the selected
             // card stays fully opaque while a locked config recedes the rest.
             .alpha(if (enabled || selected) 1f else 0.6f)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            // 6dp vertical padding keeps the two-line chip at the 60dp HitMin
+            // floor (the heightIn below) instead of growing past it.
+            .padding(horizontal = 12.dp, vertical = 6.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -1121,7 +1153,9 @@ private fun ModeCard(
             // stays fully opaque (its white text on brand blue must remain the
             // most readable element); only the unselected cards recede.
             .alpha(if (enabled || selected) 1f else 0.6f)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            // 6dp vertical padding keeps the two-line card at the 60dp HitMin
+            // floor so the three-card rhythm group stays compact.
+            .padding(horizontal = 16.dp, vertical = 6.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
         Row(

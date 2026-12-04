@@ -18,8 +18,8 @@ data class ProgramSegment(
  * A voice-free practice sequence: an ordered list of [ProgramSegment]s whose
  * rhythms switch automatically at cumulative time boundaries while the session
  * runs. The total planned duration is the sum of segment minutes, so a sequence
- * may legitimately be 6 or 8 minutes even though the manual duration picker
- * only offers 3 / 5 / 10.
+ * may legitimately be 6 / 8 / 15 minutes even though the manual duration picker
+ * offers 3 / 5 / 10 / 15 / 20.
  *
  * Segment lookup uses half-open cumulative boundaries: an exact boundary
  * belongs to the NEXT segment (at that segment's phase progress 0), while
@@ -58,10 +58,13 @@ data class SessionProgram(
         segments[segmentIndexAt(activeElapsedMs)]
 }
 
-/** The two built-in guided sequences (bilingual copy lives in CloudbreathStrings). */
+/** The five built-in guided sequences (bilingual copy lives in CloudbreathStrings). */
 object SessionPrograms {
     const val BEDTIME_ID: String = "bedtime"
     const val RESET_ID: String = "reset"
+    const val DEEP_SLEEP_ID: String = "deep_sleep"
+    const val EXAM_CALM_ID: String = "exam_calm"
+    const val FOCUS_BOX_ID: String = "focus_box"
 
     /** 睡前放松 / Wind-down: resonant 3 min -> 4-7-8 5 min (8 min total). */
     val BEDTIME: SessionProgram = SessionProgram(
@@ -81,7 +84,33 @@ object SessionPrograms {
         ),
     )
 
-    val ALL: List<SessionProgram> = listOf(BEDTIME, RESET)
+    /** 深度睡眠 / Deep sleep: resonant 5 min -> 4-7-8 10 min (15 min total). */
+    val DEEP_SLEEP: SessionProgram = SessionProgram(
+        id = DEEP_SLEEP_ID,
+        segments = listOf(
+            ProgramSegment(BreathMode.RESONANT, 5),
+            ProgramSegment(BreathMode.FOUR_SEVEN_EIGHT, 10),
+        ),
+    )
+
+    /** 考前镇定 / Exam calm: 4-7-8 2 min -> box 3 min (5 min total). */
+    val EXAM_CALM: SessionProgram = SessionProgram(
+        id = EXAM_CALM_ID,
+        segments = listOf(
+            ProgramSegment(BreathMode.FOUR_SEVEN_EIGHT, 2),
+            ProgramSegment(BreathMode.BOX, 3),
+        ),
+    )
+
+    /** 专注准备 / Focus prep: a single 5 min box segment. */
+    val FOCUS_BOX: SessionProgram = SessionProgram(
+        id = FOCUS_BOX_ID,
+        segments = listOf(
+            ProgramSegment(BreathMode.BOX, 5),
+        ),
+    )
+
+    val ALL: List<SessionProgram> = listOf(BEDTIME, RESET, DEEP_SLEEP, EXAM_CALM, FOCUS_BOX)
 
     fun byId(id: String?): SessionProgram? = ALL.firstOrNull { it.id == id }
 }

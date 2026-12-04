@@ -39,11 +39,13 @@ fun CloudSectionLabel(
     text: String,
     textScale: Float,
     modifier: Modifier = Modifier,
+    lineHeight: androidx.compose.ui.unit.TextUnit = androidx.compose.ui.unit.TextUnit.Unspecified,
 ) {
     Text(
         text = text,
         modifier = modifier,
         fontSize = CloudbreathTokens.scaled(CloudbreathTokens.SectionSize, textScale),
+        lineHeight = lineHeight,
         fontWeight = CloudbreathTokens.StrongWeight,
         color = CloudbreathTokens.TextPrimary,
     )

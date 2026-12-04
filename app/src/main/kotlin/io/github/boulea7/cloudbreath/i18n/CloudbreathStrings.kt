@@ -159,10 +159,16 @@ object CloudbreathStrings {
         programName = mapOf(
             SessionPrograms.BEDTIME_ID to "睡前放松",
             SessionPrograms.RESET_ID to "快速重置",
+            SessionPrograms.DEEP_SLEEP_ID to "深度睡眠",
+            SessionPrograms.EXAM_CALM_ID to "考前镇定",
+            SessionPrograms.FOCUS_BOX_ID to "专注准备",
         ),
         programSequence = mapOf(
             SessionPrograms.BEDTIME_ID to "共振 3 分钟 → 4-7-8 5 分钟",
             SessionPrograms.RESET_ID to "方块 3 分钟 → 4-7-8 3 分钟",
+            SessionPrograms.DEEP_SLEEP_ID to "共振 5 分钟 → 4-7-8 10 分钟",
+            SessionPrograms.EXAM_CALM_ID to "4-7-8 2 分钟 → 方块 3 分钟",
+            SessionPrograms.FOCUS_BOX_ID to "方块 5 分钟单段",
         ),
         programSegmentIndicator = { i, n, m -> "序列 $i/$n · $m" },
         modeName = mapOf(
@@ -298,10 +304,16 @@ object CloudbreathStrings {
         programName = mapOf(
             SessionPrograms.BEDTIME_ID to "Wind-down",
             SessionPrograms.RESET_ID to "Quick reset",
+            SessionPrograms.DEEP_SLEEP_ID to "Deep sleep",
+            SessionPrograms.EXAM_CALM_ID to "Exam calm",
+            SessionPrograms.FOCUS_BOX_ID to "Focus prep",
         ),
         programSequence = mapOf(
             SessionPrograms.BEDTIME_ID to "Resonant 3 min → 4-7-8 5 min",
             SessionPrograms.RESET_ID to "Box 3 min → 4-7-8 3 min",
+            SessionPrograms.DEEP_SLEEP_ID to "Resonant 5 min → 4-7-8 10 min",
+            SessionPrograms.EXAM_CALM_ID to "4-7-8 2 min → Box 3 min",
+            SessionPrograms.FOCUS_BOX_ID to "Box 5 min single segment",
         ),
         programSegmentIndicator = { i, n, m -> "Sequence $i/$n · $m" },
         modeName = mapOf(

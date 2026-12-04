@@ -23,6 +23,9 @@ import java.time.ZoneId
  *
  *  - [readyController] is the genuine first-launch defaults (Simplified
  *    Chinese, Resonant mode, Rain soundscape on at 40%);
+ *  - [newProgramReadyController] is the same READY stage with the 15-minute
+ *    深度睡眠 sequence selected, showcasing the five-chip FlowRow grid and
+ *    the five duration tiers;
  *  - [inhaleController] drives a real 4-7-8 session with an injected clock
  *    and parks it 2.8 s into the 4 s inhale phase (label 吸气, countdown 2,
  *    cloud expanded);
@@ -57,6 +60,15 @@ object StoreScreenFixtures {
         controller.updateSettings { it.copy(locale = locale) }
         return controller
     }
+
+    /**
+     * READY stage with the new 15-minute 深度睡眠 / Deep sleep sequence
+     * selected (RESONANT 5 -> 4-7-8 10): the config grid shows all five
+     * program chips with the deep-sleep chip solid brand blue and the
+     * sequence caption under the grid.
+     */
+    fun newProgramReadyController(locale: AppLocale = AppLocale.ZH_CN): CloudbreathController =
+        readyController(locale).also { it.selectProgram(SessionPrograms.DEEP_SLEEP_ID) }
 
     /**
      * Real RUNNING session mid-inhale. The fake clock starts at 10:00 local

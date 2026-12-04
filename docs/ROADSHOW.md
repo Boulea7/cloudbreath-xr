@@ -19,7 +19,7 @@
 | 2:25–2:45 | 开源与工程 | 摘下头显或切到投屏画面，展示仓库 README / 商店详情图 | 代码 MIT 开源（仓库 `github.com/Boulea7/cloudbreath-xr`）；音景为 CC0 并逐条署名；130 个测试全绿（119 个纯 JVM 领域/状态测试，含 46 模拟分钟固定种子浸泡 `SoakSimulationTest` 与 codec 数值归一，+ 11 个 Roborazzi/Robolectric 真实 Compose 截图测试）；30 分钟头显浸泡协议见 `docs/SOAK_CHECKLIST.md`；商店 1 张横版海报 + 6 张 2560×1440 详情图全部由 JVM 渲染的真实界面合成；CI 构建 release 并跑规则校验；Manifest 不声明任何权限。 |
 | 2:45–3:00 | 收尾 | 回到主窗口 READY 画面（完成面板点「返回」），云团恢复待机 | 台词：「云息 Cloudbreath——完全离线的空间呼吸伴侣。代码、素材、测试与物料都在公开仓库，欢迎评审复现。」停在主窗口与海报同框画面。 |
 
-时间控制：现场演示的练习一律选「方块呼吸 + 3 分钟」，一个完整周期 16 秒，20 秒内可让评委看到全部三种相位；不要在台上等 8 分钟序列或 5 分钟自然完成，闭环用「结束并记录」快速到达完成面板。
+时间控制：现场演示的练习一律选「方块呼吸 + 3 分钟」，一个完整周期 16 秒，20 秒内可让评委看到全部三种相位；不要在台上等 8 分钟序列或 5 分钟自然完成，闭环用「结束并记录」快速到达完成面板。可选在配置面板点「深度睡眠」（五序列 3+2 网格中品牌蓝选中态 + 序列说明「共振 5 分钟 → 4-7-8 10 分钟」）讲 15 分钟睡前叙事，只点选不开始，避免台上等待。
 
 ## 2. 头显演示操作手册（Runbook）
 
@@ -72,10 +72,10 @@
 
 | 评分维度（分值） | 云息对应实现（均为仓库现有功能） | 关键文件引用 |
 | --- | --- | --- |
-| 创新（25） | ① 呼吸节律不是静态动画，而是由纯 Kotlin 时间线逐毫秒计算 `BreathFrame`（相位/相位进度/倒计时/周期/会话进度），原创 Canvas 云是帧的纯函数；② 两个无语音练习序列（睡前放松 8 分钟、快速重置 6 分钟）按半开分段边界自动切换节律并显示「序列 i/n」胶囊；③ 第二日历窗口顶部「实时呼吸伴侣条」与主窗口共享同一控制器状态，跨窗口镜像 吸/停/呼 + 秒数 + 相位进度 + 脉冲云点；④ 完全离线、零权限、无账号的空间健康闭环 | `core/BreathTimeline.kt`、`core/BreathPatterns.kt`、`core/SessionProgram.kt`、`ui/CloudCanvas.kt`、`ui/CloudIcons.kt`、`ui/BreathCompanionBar.kt`、`state/CloudbreathController.kt`、`AndroidManifest.xml` |
+| 创新（25） | ① 呼吸节律不是静态动画，而是由纯 Kotlin 时间线逐毫秒计算 `BreathFrame`（相位/相位进度/倒计时/周期/会话进度），原创 Canvas 云是帧的纯函数；② 五个无语音练习序列（睡前放松 8 分钟、快速重置 6 分钟、深度睡眠 15 分钟、考前镇定 5 分钟、专注准备 5 分钟单段）以 3+2 FlowRow 网格呈现，按半开分段边界自动切换节律并显示「序列 i/n」胶囊；③ 第二日历窗口顶部「实时呼吸伴侣条」与主窗口共享同一控制器状态，跨窗口镜像 吸/停/呼 + 秒数 + 相位进度 + 脉冲云点；④ 完全离线、零权限、无账号的空间健康闭环 | `core/BreathTimeline.kt`、`core/BreathPatterns.kt`、`core/SessionProgram.kt`、`ui/CloudCanvas.kt`、`ui/CloudIcons.kt`、`ui/BreathCompanionBar.kt`、`state/CloudbreathController.kt`、`AndroidManifest.xml` |
 | 界面视觉（15） | 统一白色液态玻璃令牌体系（暖奶白玻璃面、1dp 渐变反光边、暖墨文字、雾云蓝强调色、五档日历蓝阶）；圆角/间距/字号/阴影全部令牌化；原创云标与云团矢量；中英双语全套文案；商店物料为真实 Compose 界面的 JVM 渲染 + Pillow 合成（海报 2560×1440、6 张详情图），字体随仓 OFL Noto Sans SC | `tokens/CloudbreathTokens.kt`、`i18n/CloudbreathStrings.kt`、`ui/CloudControls.kt`、`tools/make_poster.py`、`store/README.md`、`store/screens/` |
 | 交互体验（15，含多窗口） | 三通道输入等价：注视+捏合（系统输入链 + `spatialHoverEffect`/`clickable`）、手柄射线+扳机与 B/Y 返回、物理键盘（Space/1/2/3/C/S/Esc，Tab+Enter 焦点激活）；所有可点区域 ≥60dp；暂停冻结、结束二次确认、Android 13+ 返回优先级链；多窗口：默认主窗口 + 独立 `cloudbreath_journal` WindowContainer（760×980）+ 右侧设置 Subwindow（360）+ 底部 Augment 状态胶囊；日历窗与主窗口实时同步，伴侣条固定顶部；无障碍：双语、三档字号、减少透明度/动效、触觉可关、语义 contentDescription | `ui/BreathStageScreen.kt`、`ui/JournalWindow.kt`、`ui/BreathCompanionBar.kt`、`ui/SettingsSubwindow.kt`、`platform/LaunchActivity.kt`、`Main.kt`、`tokens/CloudbreathTokens.kt`（`spatialHitTarget`） |
-| 功能设计（25） | 完整练习闭环：三种节律 + 两个序列 + 3/5/10 分钟；开始/暂停/继续/结束确认/自然完成；相位提示钟声 + 三通道 CC0 音景（独立开关/音量/混音、淡入淡出）+ 完成音 + 触觉；完成自动打卡（自然/提前），月历五档强度、粗对勾、今天环、翻月限制；近 7 天趋势、连续天数/累计分钟/次数/本月天数、最近记录；设置持久化；journal JSON 原子写 + `.bak` 备份 + 损坏隔离恢复；恢复提示条 | `core/BreathSession.kt`、`core/CheckIn.kt`、`core/JournalStore.kt`、`core/JournalRepository.kt`、`core/JournalStats.kt`、`core/CloudbreathCalendar.kt`、`core/CloudbreathSettings.kt`、`audio/AmbientMixer.kt`、`spatial/SpatialAudioCuePlayer.kt`、`spatial/SpatialHapticFeedback.kt`、`platform/SettingsPrefs.kt` |
+| 功能设计（25） | 完整练习闭环：三种节律 + 五个序列 + 3/5/10/15/20 五档时长；开始/暂停/继续/结束确认/自然完成；相位提示钟声 + 三通道 CC0 音景（独立开关/音量/混音、淡入淡出）+ 完成音 + 触觉；完成自动打卡（自然/提前），月历五档强度、粗对勾、今天环、翻月限制；近 7 天趋势、连续天数/累计分钟/次数/本月天数、最近记录；设置持久化；journal JSON 原子写 + `.bak` 备份 + 损坏隔离恢复；恢复提示条 | `core/BreathSession.kt`、`core/CheckIn.kt`、`core/JournalStore.kt`、`core/JournalRepository.kt`、`core/JournalStats.kt`、`core/CloudbreathCalendar.kt`、`core/CloudbreathSettings.kt`、`audio/AmbientMixer.kt`、`spatial/SpatialAudioCuePlayer.kt`、`spatial/SpatialHapticFeedback.kt`、`platform/SettingsPrefs.kt` |
 | 完成度（10） | 130 个测试全绿（119 纯 JVM 核心/状态单测，含 46 模拟分钟浸泡 `SoakSimulationTest`、codec 数值归一与伴侣条相位映射专测；+ 11 个 Roborazzi/Robolectric 真实 Compose 截图测试）；CI 在 JDK17 构建 unsigned release 并跑规则校验与 Python 工具测试；文档齐全（README、PRIVACY、docs/SPEC、docs/SOAK_CHECKLIST、store/README、ASSET_CREDITS、本路演套件）；vibelab.yaml 清单与 6 张详情图/海报/图标齐备并通过官方检查器（0 FAIL） | `app/src/test/`、`app/src/test/kotlin/io/github/boulea7/cloudbreath/ui/BreathCompanionMappingTest.kt`、`app/src/test/kotlin/io/github/boulea7/cloudbreath/state/SoakSimulationTest.kt`、`.github/workflows/ci.yml`、`vibelab.yaml`、`docs/SPEC.md`、`docs/SOAK_CHECKLIST.md`、`PRIVACY.md`、`ASSET_CREDITS.md` |
 | 路演（10） | 本文件提供 3 分钟逐秒分镜、15 步头显操作手册（每步含评委所见与代码依据）、注视失败时的手柄/键盘兜底、评分对照与 8 个问答；商店 6 张详情图按叙事排序（舞台→音景→日历→伴侣条→完成闭环→无障碍），可直接配合讲解 | `docs/ROADSHOW.md`（本文件）、`store/detail-1.jpg`…`store/detail-6.jpg`、`store/poster-2560x1440.jpg`、`store/README.md` |
 
@@ -103,7 +103,7 @@ A：界面全量中英双语；字号有标准/大/特大三档并作用于所�
 A：本地 JDK 21 + Android SDK 离线跑 `testDebugUnitTest assembleDebug`：130 个测试全部通过（119 个纯 JVM 测试覆盖节律数学、序列边界、暂停计时、streak、近 7 天聚合、日历档位、JSON 恢复与数值归一、设置归一化、完成竞态、写队列、46 模拟分钟固定种子浸泡 `SoakSimulationTest`，以及 7 个伴侣条相位映射测试；11 个 Robolectric NATIVE + Roborazzi 测试渲染真实 Compose 树并产出商店截图）。CI 在 JDK 17 构建 release unsigned APK 并运行官方规则检查器与 Python 工具测试；最终物料通过 `vibelab_check.py`（0 FAIL，含 zipalign 与 16KB ELF 对齐）。30 分钟真机浸泡协议与风险审计见 `docs/SOAK_CHECKLIST.md`。边界：开发环境不执行 adb，真机安装、30 分钟 soak 与真机截图由用户在 PICO Space Pro 上验收；JVM 截图证明的是同一套 Compose 树与令牌，不等同于真机渲染。
 
 **Q8：现在的完成度和已知局限是什么？下一步？**
-A：已交付完整闭环：配置（三节律/两序列/时长/音景/提示音）→ 练习（云舞台、相位倒计时、钟声、音景、触觉、暂停/结束）→ 完成（面板 + 自动打卡 + 统计）→ 第二窗口（伴侣条、趋势、月历、最近记录）→ 设置（双语/字号/透明度/动效/混音/清空/关于）→ 商店物料与开源仓库。已知局限：仅构建 arm64-v8a，针对 PICO Spatial SDK 6.3.4 与 PICO OS 6 验证；练习序列只有两个；音景为三通道；没有账号、云同步、社交、课程或语音引导；路演现场建议用 3 分钟方块呼吸演示。后续可做：真机截图替换 JVM 商店图、更多序列与音景、读屏专项、跨窗口拖拽/窗口位置记忆、可选的健康数据导出。
+A：已交付完整闭环：配置（三节律/五序列/五档时长/音景/提示音）→ 练习（云舞台、相位倒计时、钟声、音景、触觉、暂停/结束）→ 完成（面板 + 自动打卡 + 统计）→ 第二窗口（伴侣条、趋势、月历、最近记录）→ 设置（双语/字号/透明度/动效/混音/清空/关于）→ 商店物料与开源仓库。已知局限：仅构建 arm64-v8a，针对 PICO Spatial SDK 6.3.4 与 PICO OS 6 验证；练习序列为固定五组、暂不支持自定义编排；音景为三通道；没有账号、云同步、社交、课程或语音引导；路演现场建议用 3 分钟方块呼吸演示。后续可做：真机截图替换 JVM 商店图、更多序列与音景、读屏专项、跨窗口拖拽/窗口位置记忆、可选的健康数据导出。
 
 ## 5. 复现命令（评审/维护者）
 
@@ -113,7 +113,7 @@ JAVA_HOME=$HOME/.local/share/mise/installs/java/temurin-21 \
 ANDROID_HOME=$HOME/Library/Android/sdk \
   ./gradlew --offline testDebugUnitTest assembleDebug
 
-# 重新渲染 11 张真实 Compose 商店截图到 store/screens/，并构建 Release APK
+# 重新渲染 12 张真实 Compose 商店截图到 store/screens/，并构建 Release APK
 JAVA_HOME=$HOME/.local/share/mise/installs/java/temurin-21 \
 ANDROID_HOME=$HOME/Library/Android/sdk \
   ./gradlew --offline :app:recordStoreScreens assembleRelease

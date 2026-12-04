@@ -483,7 +483,13 @@ class SoakSimulationTest {
         const val CLEAR_STEP: Int = 1_440 // 24 simulated minutes in
         const val START_EPOCH_MS: Long = 1_796_349_600_000L // 2026-12-04 10:00 +08:00
         const val CalendarMonth_GRID_CELLS: Int = 42
-        // Manual options 3/5/10 plus the two guided program totals 6/8.
-        val SUPPORTED_PLAN_MINUTES: Set<Int> = setOf(3, 5, 6, 8, 10)
+        // Every recorded planned length must be a real manual duration tier or
+        // a guided program total. Derive the oracle from the production
+        // whitelists so expanded content (five tiers 3/5/10/15/20 and five
+        // programs with totals 5/6/8/15) is covered instead of a hardcoded
+        // subset that drifts when content grows.
+        val SUPPORTED_PLAN_MINUTES: Set<Int> =
+            BreathPatterns.DURATION_OPTIONS_MINUTES.toSet() +
+                SessionPrograms.ALL.map { it.totalMinutes }.toSet()
     }
 }

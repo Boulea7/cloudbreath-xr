@@ -94,8 +94,8 @@ object BreathPatterns {
     const val RESONANT_INHALE_MS: Long = 5_500L
     const val RESONANT_EXHALE_MS: Long = 5_400L
 
-    /** Session length options in minutes (SPEC: 3 / 5 / 10). */
-    val DURATION_OPTIONS_MINUTES: List<Int> = listOf(3, 5, 10)
+    /** Session length options in minutes (SPEC: 3 / 5 / 10 / 15 / 20). */
+    val DURATION_OPTIONS_MINUTES: List<Int> = listOf(3, 5, 10, 15, 20)
     const val DEFAULT_DURATION_MINUTES: Int = 5
 
     /** A check-in lights a calendar day only when active seconds reach this. */

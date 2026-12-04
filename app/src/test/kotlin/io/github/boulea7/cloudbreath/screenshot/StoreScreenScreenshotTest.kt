@@ -38,6 +38,10 @@ import java.io.FileInputStream
  *                                    (ConfigPanel 练习序列 group with the
  *                                    selected 睡前放松 card + sequence line;
  *                                    stage capsule 序列 2/2 · 4-7-8 呼吸)
+ *   real-stage-deep-sleep-zh.png     READY stage with the 15-minute 深度睡眠
+ *                                    sequence selected: five program chips in
+ *                                    the 3+2 FlowRow grid (deep sleep solid
+ *                                    brand blue) + five duration tiers
  *   real-stage-paused-zh.png         mid-inhale 4-7-8 frozen by pause
  *                                    (已暂停 badge + frozen 吸气 / countdown 2)
  *   real-completion-zh.png           CompletionPanel over the stage after
@@ -60,7 +64,7 @@ import java.io.FileInputStream
  *                                    calendar, empty recent-state copy)
  *   real-stage-ready-en.png          main stage in English locale
  *
- * Eleven @Test renders in total. The Spatial SDK panel/scene hosts
+ * Twelve @Test renders in total. The Spatial SDK panel/scene hosts
  * (`DefaultWindowContainer` / `WindowContainer`, the `Subwindow` wrapper,
  * `Augment` ornament, navigator / haptic / audio CompositionLocals and the
  * frame pump) are intentionally not rendered: the tests target the extracted
@@ -93,6 +97,13 @@ class StoreScreenScreenshotTest {
     fun realStageProgramSequenceChinese() {
         val controller = StoreScreenFixtures.programController()
         captureStorePng("real-stage-program-zh.png") { StageCaptureHost(controller) }
+    }
+
+    @Test
+    @Config(qualifiers = STAGE_QUALIFIERS, application = Application::class)
+    fun realStageDeepSleepReadyChinese() {
+        val controller = StoreScreenFixtures.newProgramReadyController(AppLocale.ZH_CN)
+        captureStorePng("real-stage-deep-sleep-zh.png") { StageCaptureHost(controller) }
     }
 
     @Test
