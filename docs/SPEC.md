@@ -124,7 +124,9 @@ RUNNING/PAUSED ──「结束」──▶ END_CONFIRM（主窗口内确认卡�
 │            │          4                  │                   │
 │            │   剩余 04:32  ▓▓▓▓▓░░░       │                   │
 │            └────────────────────────────┘                   │
-│ 音景  无 雨 森林鸟鸣 风   雨音量 ──●──   提示音 [开]         │
+│ 滚动列末尾：音景 无/雨/鸟鸣/风 四段 + 选中通道音量（底部淡入  │
+│ 提示该列可继续上滑）                                          │
+│ 配置面板底部固定行：提示音 [开]  音量 ──●──（scroll=0 即见）  │
 │            [ 开始 / 暂停 ]   [ 结束 ]                        │
 │ 底部 Augment 玻璃胶囊：状态文案（准备/练习中 mm:ss/已暂停/   │
 │ 已打卡）+ 语言快捷切换                                        │
@@ -132,18 +134,19 @@ RUNNING/PAUSED ──「结束」──▶ END_CONFIRM（主窗口内确认卡�
 ```
 
 - 云舞台区 `weight(1f)` 居中；云团视觉直径约 360–440dp（随窗口约束缩放，最小 300dp）。云团整体是一个 `spatialHoverEffect()` + `clickable(role = Role.Button)` 的大包含形状，`semantics` 描述「开始或暂停呼吸练习」与当前会话状态；云外不加黑色描边或硬边框。
-- 配置区在 READY 时置于 bounded `verticalScroll` 容器（CE-008）；RUNNING 时模式/时长锁定，音景与主控制常驻。
+- 配置区是左侧 440dp 面板：节律卡、时长分段、五个练习序列与音景四段（无/雨/鸟鸣/风）+ 选中通道音量位于 bounded `verticalScroll` 滚动列内（CE-008），滚动列末尾是音景段与通道音量，列底有短渐变 fade 提示可继续滚动；「相位提示音」开关 + 音量是配置面板底部**固定**的 `CueSoundCompactRow`（`BreathStageScreen.kt` ConfigPanel 页脚挂载、`CloudControls.kt`），scroll=0 即在 1120×680 首屏完整可见。RUNNING 时模式/时长锁定，音景与主控制常驻。
 - 顶部「设置」打开右侧原生 `Subwindow`（`SubwindowPlacement.Right`，宽 360dp，`followViewpoints = {Front, Left/Right}` 按 RTL）：语言、减少透明度、字号三档、减少动效、触觉开关、提示音开关与音量、三个音景通道音量、数据与隐私说明、关于（版本、MIT、素材致谢）。Subwindow 必须有关闭按钮并接入返回优先级（lint CE-011）。
 - 底部 `Augment` 胶囊沿用脚手架参数（Bottom 锚点、`enableMaterialBackground = !opaqueSurfaces`），只放状态与语言切换，不堆按钮。
 
 ### 5.2 独立第二窗口：打卡日历 `cloudbreath_journal`（Space Program 多窗口基本要求）
 
-- 声明：`WindowContainer(id = "cloudbreath_journal", resizeType = ContainerResizeType.Automatic, defaultSize = WindowContainerSize(720.dp, 820.dp, 0.dp), form = Form.Planar, worldScale = WorldScale.Dynamic, enableMaterialBackground = true)`；由主窗口按钮经 `LocalSpatialNavigator` 打开，窗口内「关闭」文字按钮调 `closeWindowContainer`（6.3.4 无 `Close` 图标，用文字按钮或 `PicoIcons.Outlined.ArrowLeft`）。
+- 声明：`WindowContainer(id = "cloudbreath_journal", resizeType = ContainerResizeType.Automatic, defaultSize = WindowContainerSize(760.dp, 980.dp, 0.dp), form = Form.Planar, worldScale = WorldScale.Dynamic, enableMaterialBackground = true)`（与 `Main.kt` 实际值及 README/ROADSHOW 一致；早期 720×820 因首屏放不下指标+趋势+完整六周日历+一条记录而扩大，`Main.kt` 注释记录了 720×820→980 的校准）；由主窗口按钮经 `LocalSpatialNavigator` 打开，窗口内「关闭」按钮为暖玻璃 `GlassControl` + 暖墨 `TextPrimary` 的 `Button`（`PicoIcons.Outlined.ArrowLeft` + `journalClose` 文案），调 `closeWindowContainer`。
 - 数据：与主窗口同进程、同 `CloudbreathController.shared` / `JournalStore` 单例；第二窗口只读收集状态，不持有独立数据、不直接写库。完成打卡后两窗口同帧重组刷新——「主窗口完成一次练习 → 日历格点亮、连续天数 +1」是评委可直接验证的多窗口价值。
 - 内容（自上而下，全部 bounded）：
   1. 标题「打卡日历 / Check-in journal」+ 关闭按钮；
   2. 四个大数字指标：连续天数 `streak`、累计分钟 `totalMinutes`、累计练习次数 `sessionCount`、本月打卡天数 `monthDays`；
-  3. 月历：`‹ 2026 年 12 月 ›`（`ArrowLeft/ArrowRight` 60dp 按钮，可翻历史月，不可翻到当前月之后）；周一至周日表头；6×7 格子，视觉格 ≥56dp、点击热区 ≥60dp；日期数字按当日分钟数分 5 档云蓝透明度填充；打卡日加 `PicoIcons.Outlined.Check` 标记（不仅靠颜色）；今天用渐变 rim 圆环；
+  3. 月历：`‹ 2026 年 12 月 ›`（`ArrowLeft/ArrowRight` 60dp 按钮，可翻历史月，不可翻到当前月之后；到当前月时右箭头保持不透明暖墨 `TextMuted` 全对比禁用态，点击为空操作）；周一至周日表头；6×7 格子，单元格 `heightIn(min = 56.dp)` 视觉格 ≥56dp，根修饰再叠 `spatialHitTarget()`（≥60dp 点击热区）与 `spatialHoverEffect()`；日期数字按当日分钟数分 5 档云蓝预混填充；打卡日加 `PicoIcons.Outlined.Check` 标记（不仅靠颜色）；今天用 1.5dp 渐变 rim 圆环 + 右上角 6dp 品牌蓝圆点（`AccentSurface`）双重标记；**日格下钻**：当日有任意 CheckIn 时单元格带 `clickable(role = Role.Button)`，点击在窗口根叠当日记录卡（`Scrim` 点击关闭 + 玻璃卡列出当日全部 CheckIn 的日期、序列/模式名+分钟副标题与完成标记，卡内关闭钮清空选中）；
+  3b. 近 7 天趋势卡：标题含单位（中「近 7 天练习（分钟）」/ 英「Last 7 days (minutes)」）；七柱 oldest→today，柱体上方固定 18dp 数值槽，仅周最高柱与今日柱显示分钟数（`TextSecondary`），其余留空保持柱底对齐；柱底与星期标签间有 1dp `HairlineStrong` 基线；零值日为 6dp 圆角 `TextMuted` 20% 占位柱；
   4. 最近记录 `LazyColumn`（最多 20 条，bounded 高度）：日期、模式名、时长、完成/提前标记；空态「完成第一次练习后，这里会出现打卡记录」。
 - 窗口可被用户移动/缩放/关闭；稳定 id+tag 保证单例，不创建多份。
 
