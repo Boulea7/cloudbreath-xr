@@ -238,12 +238,18 @@ def add_glows(canvas: Image.Image) -> None:
 
 
 def decorative_rings(canvas: Image.Image, box: tuple[int, int, int, int]) -> None:
+    # V18 (glass review): the old saturated ACCENT concentric rings read as a
+    # blue tech frame around the mockup. Replace them with ultra-low-alpha
+    # warm-ink glass rings in the app's TextMuted family (#6B6354 ->
+    # (94, 82, 64)), hairline widths, so the decoration supports the warm
+    # milk-glass language instead of competing with the real screen.
     layer = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
     x0, y0, x1, y1 = box
     cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
-    for r, alpha, width in ((760, 26, 6), (620, 34, 4), (480, 22, 3)):
-        d.ellipse((cx - r, cy - r, cx + r, cy + r), outline=ACCENT + (alpha,), width=width)
+    warm_ink = (94, 82, 64)
+    for r, alpha, width in ((760, 10, 2), (620, 14, 2), (480, 8, 1)):
+        d.ellipse((cx - r, cy - r, cx + r, cy + r), outline=warm_ink + (alpha,), width=width)
     canvas.alpha_composite(layer)
 
 
@@ -297,9 +303,17 @@ def rounded_frame(
     canvas.paste(fitted, (x0, y0), mask)
     if border:
         bd = ImageDraw.Draw(canvas)
-        bd.rounded_rectangle(box, radius=radius, outline=(255, 255, 255, 230), width=4)
+        # V18: the mockup frame now speaks the app's warm liquid-glass
+        # language. The outer rim is a thinner, slightly softer white edge
+        # (width 3 / alpha 200); the old inner saturated blue ACCENT frame is
+        # removed and replaced by a 1px warm hairline just inside the rim
+        # (mirrors CloudbreathTokens.EdgeLight / HairlineStrong).
+        bd.rounded_rectangle(box, radius=radius, outline=(255, 255, 255, 200), width=3)
         bd.rounded_rectangle(
-            (x0 + 3, y0 + 3, x1 - 3, y1 - 3), radius=radius - 3, outline=ACCENT + (60,), width=2
+            (x0 + 3, y0 + 3, x1 - 3, y1 - 3),
+            radius=max(1, radius - 3),
+            outline=(94, 82, 64, 46),
+            width=1,
         )
 
 
