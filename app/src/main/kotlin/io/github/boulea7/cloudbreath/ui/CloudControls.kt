@@ -238,6 +238,85 @@ fun CompactVolumeRow(
 }
 
 /**
+ * Compact one-row cue-sound control pinned as the main config panel's fixed
+ * footer: speaker icon + short label + branded switch + volume slider +
+ * percentage share one 60dp-tall glass row. It keeps the 提示音 switch and its
+ * volume visible at scroll=0 in the default 1120x680 main window instead of
+ * burying two stacked rows at the end of the scrolling config column. The
+ * switch and slider keep their full semantic names ([switchContentDescription]
+ * / [volumeContentDescription]); the visible [label] is the short form.
+ */
+@Composable
+fun CueSoundCompactRow(
+    label: String,
+    checked: Boolean,
+    volume: Float,
+    onCheckedChange: (Boolean) -> Unit,
+    onVolumeChange: (Float) -> Unit,
+    textScale: Float,
+    opaque: Boolean,
+    switchContentDescription: String,
+    volumeContentDescription: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    modifier: Modifier = Modifier,
+) {
+    val percent = (volume.coerceIn(0f, 1f) * 100).roundToInt()
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = CloudbreathTokens.HitMin)
+            .cloudGlassSurface(
+                shape = RoundedCornerShape(CloudbreathTokens.RadiusControl),
+                fill = CloudbreathTokens.GlassSurface,
+                opaque = opaque,
+            )
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = if (checked) CloudbreathTokens.AccentInk else CloudbreathTokens.TextMuted,
+            modifier = Modifier.size(20.dp),
+        )
+        Text(
+            text = label,
+            fontSize = CloudbreathTokens.scaled(CloudbreathTokens.MetaSize, textScale),
+            fontWeight = CloudbreathTokens.StrongWeight,
+            color = if (checked) CloudbreathTokens.TextPrimary else CloudbreathTokens.TextMuted,
+            maxLines = 1,
+        )
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = cloudSwitchColors(),
+            modifier = Modifier
+                .spatialHitTarget()
+                .semantics { this.contentDescription = switchContentDescription },
+        )
+        Slider(
+            value = volume.coerceIn(0f, 1f),
+            onValueChange = onVolumeChange,
+            enabled = checked,
+            valueRange = 0f..1f,
+            colors = cloudSliderColors(),
+            modifier = Modifier
+                .weight(1f)
+                .heightIn(min = CloudbreathTokens.HitMin)
+                .semantics { this.contentDescription = volumeContentDescription },
+        )
+        Text(
+            text = "$percent%",
+            fontSize = CloudbreathTokens.scaled(CloudbreathTokens.MetaSize, textScale),
+            fontWeight = CloudbreathTokens.StrongWeight,
+            color = CloudbreathTokens.TextMuted,
+            maxLines = 1,
+        )
+    }
+}
+
+/**
  * A selectable glass chip / card with the native gaze-hover treatment and a
  * 60dp minimum hit target. Selected chips use the cloud-blue fill + gradient
  * rim; unselected use the milk-glass surface.

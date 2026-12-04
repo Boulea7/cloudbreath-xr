@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -397,8 +398,13 @@ internal fun BreathStagePanel(
             )
             // Slightly tighter inner padding than the 24dp outer frame margin
             // so the 1120x680 first screen keeps the config essentials visible.
-            .padding(CloudbreathTokens.PanelPadding),
-        verticalArrangement = Arrangement.spacedBy(CloudbreathTokens.GapMin),
+            // Slightly tighter inner vertical padding than the 16dp token so
+            // the 1120x680 first screen keeps the full config stack (including
+            // the program sequence line) above the pinned cue footer.
+            .padding(horizontal = CloudbreathTokens.PanelPadding, vertical = 12.dp),
+        // Tightened from GapMin(16) so the 1120x680 first screen keeps the
+        // whole config group stack above the pinned cue footer.
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         TopBar(
             copy = copy,
@@ -685,21 +691,30 @@ private fun ConfigPanel(
                 fill = CloudbreathTokens.GlassCard,
                 opaque = opaque,
             )
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(CloudbreathTokens.GapMin),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Column(
+        // The scrollable configuration groups occupy the remaining height; the
+        // cue-sound compact row is a pinned footer below this box, so the
+        // 提示音 switch + volume are visible at scroll=0 on the default
+        // 1120x680 first screen instead of sitting past the fold.
+        Box(
             modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+                .fillMaxWidth()
+                .weight(1f),
         ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
             // Guided sequences: two preset multi-segment programs composed only
             // from the three verified modes. The engine auto-switches rhythm at
             // each cumulative boundary; the stage bottom capsule shows the
             // current segment (序列 i/n · mode). Tapping the selected program
             // again clears the selection and returns to manual configuration.
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 CloudSectionLabel(copy.sectionPrograms, textScale)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -738,7 +753,7 @@ private fun ConfigPanel(
             }
 
             // Rhythm: label + three 60dp cards in one tight group.
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 CloudSectionLabel(copy.sectionRhythm, textScale)
                 BreathMode.entries.forEach { mode ->
                     ModeCard(
@@ -757,7 +772,7 @@ private fun ConfigPanel(
             }
 
             // Duration: 3/5/10 segmented row.
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 CloudSectionLabel(copy.sectionDuration, textScale)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -793,9 +808,11 @@ private fun ConfigPanel(
             // the selected channel. The full three-channel independent mix with
             // per-channel toggles/volumes lives in the Settings Subwindow
             // (SPEC §5.1 / §5.2); the default state is Rain on at 40%, so the
-            // rain segment + its volume are above the first-screen fold at
-            // 1120x680 / textScale=1. A section label (not a divider) separates
-            // this block to keep the first-screen density budget.
+            // rain segment + its volume sit near the first-screen fold at
+            // 1120x680 / textScale=1. The phase cue switch + cue volume are
+            // rendered as the pinned [CueSoundCompactRow] footer of this panel
+            // (always visible at scroll=0); a bottom fade marks this column as
+            // scrollable when the soundscape block extends past the viewport.
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 CloudSectionLabel(copy.sectionSoundscape, textScale)
                 SoundscapeSegmentedRow(
@@ -876,28 +893,61 @@ private fun ConfigPanel(
                     ),
                 )
 
-                CloudToggleRow(
-                    label = copy.cueLabel,
-                    checked = settings.cueSoundEnabled,
-                    onCheckedChange = { value ->
-                        controller.updateSettings { it.copy(cueSoundEnabled = value) }
-                    },
-                    textScale = textScale,
-                )
-                CloudVolumeRow(
-                    label = copy.cueVolumeLabel,
-                    value = settings.cueVolume,
-                    onValueChange = { value ->
-                        controller.updateSettings { it.copy(cueVolume = value) }
-                    },
-                    textScale = textScale,
-                    enabled = settings.cueSoundEnabled,
-                    icon = PicoIcons.Filled.VolumeLoud,
-                    contentDescription = copy.cueVolumeLabel,
-                )
+                // The phase cue switch + cue volume live in the pinned
+                // [CueSoundCompactRow] footer below the scroll box.
             }
-        }
+            } // scrollable config column
+
+            // Subtle bottom fade: the soundscape block continues below the
+            // viewport, so the edge reads as scrollable instead of slicing a
+            // control. Non-interactive overlay; scroll gestures pass through.
+            ConfigScrollBottomFade(modifier = Modifier.align(Alignment.BottomCenter))
+        } // scroll box
+
+        // Pinned cue-sound footer: switch + volume in one compact row, always
+        // visible at scroll=0 at the default 1120x680 window size.
+        CueSoundCompactRow(
+            label = copy.cueCompactLabel,
+            checked = settings.cueSoundEnabled,
+            volume = settings.cueVolume,
+            onCheckedChange = { value ->
+                controller.updateSettings { it.copy(cueSoundEnabled = value) }
+            },
+            onVolumeChange = { value ->
+                controller.updateSettings { it.copy(cueVolume = value) }
+            },
+            textScale = textScale,
+            opaque = opaque,
+            switchContentDescription = copy.cueLabel,
+            volumeContentDescription = copy.cueVolumeLabel,
+            icon = PicoIcons.Filled.VolumeLoud,
+        )
     }
+}
+
+/**
+ * Soft bottom fade at the lower edge of the config scroll column. The gradient
+ * stays transparent for its upper part and ramps to the opaque card-interior
+ * milk ([CloudbreathTokens.GlassWindowOpaque], matching the composited
+ * [CloudbreathTokens.GlassCard] over the window) over the lower ~20dp, so a
+ * row that reaches the viewport edge dissolves into the panel instead of
+ * showing a hard-clipped text line. The overlay carries no pointer-input
+ * modifier; scroll gestures reach the column beneath.
+ */
+@Composable
+private fun ConfigScrollBottomFade(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(34.dp)
+            .background(
+                Brush.verticalGradient(
+                    0.0f to Color.Transparent,
+                    0.35f to Color.Transparent,
+                    1.0f to CloudbreathTokens.GlassWindowOpaque,
+                ),
+            ),
+    )
 }
 
 /**

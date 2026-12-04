@@ -47,6 +47,8 @@ data class CloudbreathCopy(
     val channelVolume: (String, Int) -> String,
     val cueLabel: String,
     val cueVolumeLabel: String,
+    /** Short label for the compact one-row cue control pinned in the main config panel. */
+    val cueCompactLabel: String,
     // Breath stage
     val hintReady: String,
     val hintReadyModes: String,
@@ -180,6 +182,7 @@ object CloudbreathStrings {
         channelVolume = { name, percent -> "${name}音量 $percent%" },
         cueLabel = "相位提示音（轻柔钟声）",
         cueVolumeLabel = "提示音音量",
+        cueCompactLabel = "提示音",
         hintReady = "注视云团，捏合开始",
         hintReadyModes = "4-7-8 · 方块 4-4-4-4 · 共振约 5.5 次/分",
         phaseInhale = "吸气",
@@ -316,6 +319,7 @@ object CloudbreathStrings {
         channelVolume = { name, percent -> "$name volume $percent%" },
         cueLabel = "Phase cue tone (soft bell)",
         cueVolumeLabel = "Cue volume",
+        cueCompactLabel = "Cue",
         hintReady = "Look at the cloud and pinch to begin",
         hintReadyModes = "4-7-8 · Box 4-4-4-4 · Resonant ~5.5/min",
         phaseInhale = "Inhale",
