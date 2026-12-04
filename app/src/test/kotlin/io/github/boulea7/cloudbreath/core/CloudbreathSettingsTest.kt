@@ -32,6 +32,24 @@ class CloudbreathSettingsTest {
 
         assertEquals(BreathMode.RESONANT, s.lastMode)
         assertEquals(5, s.lastDurationMinutes)
+        assertFalse(s.onboardingSeen)
+    }
+
+    @Test
+    fun onboardingSeenDefaultsFalseAndSurvivesNormalization() {
+        assertFalse(CloudbreathSettings().onboardingSeen)
+        val seen = CloudbreathSettings(onboardingSeen = true).normalized()
+        assertTrue(seen.onboardingSeen)
+        // Normalizing an unrelated corrupted copy must not reset the flag.
+        val corrupted = CloudbreathSettings(
+            locale = AppLocale.EN_US,
+            lastDurationMinutes = 99,
+            onboardingSeen = true,
+        ).normalized()
+        assertTrue(corrupted.onboardingSeen)
+        assertEquals(5, corrupted.lastDurationMinutes)
+        // Explicit false stays false.
+        assertFalse(CloudbreathSettings(onboardingSeen = false).normalized().onboardingSeen)
     }
 
     @Test
@@ -126,5 +144,6 @@ class CloudbreathSettingsTest {
         assertEquals("lastMode", CloudbreathSettings.KEY_LAST_MODE)
         assertEquals("lastDurationMinutes", CloudbreathSettings.KEY_LAST_DURATION_MINUTES)
         assertEquals("lastProgramId", CloudbreathSettings.KEY_LAST_PROGRAM)
+        assertEquals("onboardingSeen", CloudbreathSettings.KEY_ONBOARDING_SEEN)
     }
 }

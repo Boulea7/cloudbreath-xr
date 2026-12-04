@@ -48,6 +48,8 @@ data class CloudbreathSettings(
     val lastDurationMinutes: Int = BreathPatterns.DEFAULT_DURATION_MINUTES,
     /** Last selected guided [SessionProgram.id]; null for manual mode/duration. */
     val lastProgramId: String? = null,
+    /** Whether the lightweight first-run three-step guide has been dismissed/completed. */
+    val onboardingSeen: Boolean = false,
 ) {
     /** Returns a copy with every numeric / enum value constrained to supported ranges. */
     fun normalized(): CloudbreathSettings = copy(
@@ -65,6 +67,7 @@ data class CloudbreathSettings(
         },
         // Unknown / stale program ids normalize to null (manual configuration).
         lastProgramId = SessionPrograms.byId(lastProgramId)?.id,
+        onboardingSeen = onboardingSeen,
     )
 
     companion object {
@@ -87,6 +90,7 @@ data class CloudbreathSettings(
         const val KEY_LAST_MODE: String = "lastMode"
         const val KEY_LAST_DURATION_MINUTES: String = "lastDurationMinutes"
         const val KEY_LAST_PROGRAM: String = "lastProgramId"
+        const val KEY_ONBOARDING_SEEN: String = "onboardingSeen"
 
         const val TEXT_SCALE_NORMAL: Float = 1.0f
         const val TEXT_SCALE_LARGE: Float = 1.15f

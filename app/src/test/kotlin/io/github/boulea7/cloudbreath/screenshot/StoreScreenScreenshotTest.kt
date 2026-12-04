@@ -64,8 +64,12 @@ import java.io.FileInputStream
  *                                    month calendar, empty recent-state copy
  *                                    plus the centered 开始第一次呼吸 CTA)
  *   real-stage-ready-en.png          main stage in English locale
+ *   real-stage-onboarding-zh.png     first-run three-step guide card over the
+ *                                    READY stage (onboardingSeen=false): title,
+ *                                    three numbered steps, input hint, safety
+ *                                    line and primary/secondary actions
  *
- * Twelve @Test renders in total. The Spatial SDK panel/scene hosts
+ * Thirteen @Test renders in total. The Spatial SDK panel/scene hosts
  * (`DefaultWindowContainer` / `WindowContainer`, the `Subwindow` wrapper,
  * `Augment` ornament, navigator / haptic / audio CompositionLocals and the
  * frame pump) are intentionally not rendered: the tests target the extracted
@@ -135,6 +139,13 @@ class StoreScreenScreenshotTest {
     fun realStageReadyEnglish() {
         val controller = StoreScreenFixtures.readyController(AppLocale.EN_US)
         captureStorePng("real-stage-ready-en.png") { StageCaptureHost(controller) }
+    }
+
+    @Test
+    @Config(qualifiers = STAGE_QUALIFIERS, application = Application::class)
+    fun realStageOnboardingChinese() {
+        val controller = StoreScreenFixtures.onboardingController()
+        captureStorePng("real-stage-onboarding-zh.png") { StageCaptureHost(controller) }
     }
 
     @Test

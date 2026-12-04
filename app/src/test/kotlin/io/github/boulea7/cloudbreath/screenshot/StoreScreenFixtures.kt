@@ -22,7 +22,10 @@ import java.time.ZoneId
  * journal file store stay null and every persistence path is a safe no-op.
  *
  *  - [readyController] is the genuine first-launch defaults (Simplified
- *    Chinese, Resonant mode, Rain soundscape on at 40%);
+ *    Chinese, Resonant mode, Rain soundscape on at 40%) with onboardingSeen
+ *    pre-set so the regular ready frames stay unobstructed;
+ *  - [onboardingController] is the same READY state with onboardingSeen=false
+ *    for the three-step first-run guide screenshot;
  *  - [newProgramReadyController] is the same READY stage with the 15-minute
  *    深度睡眠 sequence selected, showcasing the five-chip FlowRow grid and
  *    the five duration tiers;
@@ -57,9 +60,22 @@ object StoreScreenFixtures {
     /** Fresh controller with production default settings, optionally English. */
     fun readyController(locale: AppLocale = AppLocale.ZH_CN): CloudbreathController {
         val controller = newController(MutableClock(System.currentTimeMillis()))
-        controller.updateSettings { it.copy(locale = locale) }
+        // Store ready/deep-sleep/en frames showcase the stage without the
+        // first-run card; the dedicated [onboardingController] flips the flag
+        // back to false for the guide screenshot.
+        controller.updateSettings { it.copy(locale = locale, onboardingSeen = true) }
         return controller
     }
+
+    /**
+     * Fresh READY Chinese controller with the first-run guide still unseen:
+     * renders [io.github.boulea7.cloudbreath.ui.FirstRunOnboardingCard] over
+     * the stage (the card's primary action would start the first session).
+     */
+    fun onboardingController(): CloudbreathController =
+        readyController(AppLocale.ZH_CN).also {
+            it.updateSettings { current -> current.copy(onboardingSeen = false) }
+        }
 
     /**
      * READY stage with the new 15-minute 深度睡眠 / Deep sleep sequence

@@ -51,6 +51,8 @@ fun SettingsSubwindowContent(
      * rows above the fold.
      */
     initialScrollY: Int = 0,
+    /** Re-shows the first-run three-step guide (persists onboardingSeen=false). */
+    onReplayOnboarding: () -> Unit = {},
 ) {
     val settings = controller.settings
     val ts = settings.textScale
@@ -204,6 +206,25 @@ fun SettingsSubwindowContent(
                 },
                 textScale = ts,
             )
+            // Replay the lightweight first-run guide: the host clears
+            // onboardingSeen and closes this subwindow so the card reappears
+            // over the READY stage.
+            Button(
+                onClick = onReplayOnboarding,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .spatialHitTarget(),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = CloudbreathTokens.GlassControl,
+                    contentColor = CloudbreathTokens.TextPrimary,
+                ),
+            ) {
+                Text(
+                    text = copy.replayOnboarding,
+                    fontSize = CloudbreathTokens.scaled(CloudbreathTokens.BodySize, ts),
+                    fontWeight = CloudbreathTokens.StrongWeight,
+                )
+            }
             CloudToggleRow(
                 label = copy.settingCueSound,
                 checked = settings.cueSoundEnabled,

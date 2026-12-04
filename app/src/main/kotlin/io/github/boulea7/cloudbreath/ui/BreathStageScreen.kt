@@ -345,6 +345,13 @@ fun BreathStageScreen(controller: CloudbreathController) {
                         commitFeedback()
                         controller.closeSettings()
                     },
+                    onReplayOnboarding = {
+                        // Clear the seen flag and close the settings subwindow;
+                        // BreathStagePanel recomposes and shows the guide again
+                        // while the stage is READY.
+                        controller.updateSettings { it.copy(onboardingSeen = false) }
+                        controller.closeSettings()
+                    },
                 )
             }
         }
@@ -390,6 +397,10 @@ internal fun BreathStagePanel(
         else -> copy.cloudA11yStart
     }
 
+    // The whole panel tree is wrapped so the first-run onboarding scrim can
+    // cover the exact window content (including the 20dp outer inset) while
+    // the glass stage stays mounted behind it.
+    Box(modifier = Modifier.fillMaxSize()) {
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -462,6 +473,27 @@ internal fun BreathStagePanel(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight(),
+            )
+        }
+    }
+
+        // First-run guide: only on a fresh READY controller (onboardingSeen
+        // defaults false). Both actions persist the flag via updateSettings,
+        // which recomposes this state away; the primary action additionally
+        // starts the first breath through the same cloud/CTA toggle path.
+        val showOnboarding = !settings.onboardingSeen && status == SessionStatus.READY
+        if (showOnboarding) {
+            FirstRunOnboardingCard(
+                copy = copy,
+                textScale = ts,
+                opaque = opaque,
+                onPrimary = {
+                    controller.updateSettings { it.copy(onboardingSeen = true) }
+                    onCloudToggle()
+                },
+                onSecondary = {
+                    controller.updateSettings { it.copy(onboardingSeen = true) }
+                },
             )
         }
     }

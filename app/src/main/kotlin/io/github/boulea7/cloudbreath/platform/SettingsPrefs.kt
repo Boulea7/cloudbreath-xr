@@ -53,6 +53,7 @@ object SettingsPrefs {
             ).takeIf { it in BreathPatterns.DURATION_OPTIONS_MINUTES }
                 ?: BreathPatterns.DEFAULT_DURATION_MINUTES,
             lastProgramId = prefs.getString(CloudbreathSettings.KEY_LAST_PROGRAM, null),
+            onboardingSeen = prefs.getBoolean(CloudbreathSettings.KEY_ONBOARDING_SEEN, false),
         )
         return settings.normalized()
     }
@@ -76,6 +77,7 @@ object SettingsPrefs {
             .putInt(CloudbreathSettings.KEY_LAST_DURATION_MINUTES, settings.lastDurationMinutes)
             // null removes the key (manual mode/duration selection clears the program).
             .putString(CloudbreathSettings.KEY_LAST_PROGRAM, settings.lastProgramId)
+            .putBoolean(CloudbreathSettings.KEY_ONBOARDING_SEEN, settings.onboardingSeen)
             .apply()
     }
 }
