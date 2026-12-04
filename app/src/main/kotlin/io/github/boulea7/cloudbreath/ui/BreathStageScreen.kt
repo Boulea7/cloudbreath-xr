@@ -70,6 +70,8 @@ import io.github.boulea7.cloudbreath.core.CloudbreathSettings
 import io.github.boulea7.cloudbreath.core.CloudbreathTime
 import io.github.boulea7.cloudbreath.core.JournalStore
 import io.github.boulea7.cloudbreath.core.Phase
+import io.github.boulea7.cloudbreath.core.SessionProgram
+import io.github.boulea7.cloudbreath.core.SessionPrograms
 import io.github.boulea7.cloudbreath.core.SessionStatus
 import io.github.boulea7.cloudbreath.i18n.CloudbreathCopy
 import io.github.boulea7.cloudbreath.i18n.CloudbreathStrings
@@ -692,6 +694,49 @@ private fun ConfigPanel(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            // Guided sequences: two preset multi-segment programs composed only
+            // from the three verified modes. The engine auto-switches rhythm at
+            // each cumulative boundary; the stage bottom capsule shows the
+            // current segment (序列 i/n · mode). Tapping the selected program
+            // again clears the selection and returns to manual configuration.
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                CloudSectionLabel(copy.sectionPrograms, textScale)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(CloudbreathTokens.GapMin),
+                ) {
+                    SessionPrograms.ALL.forEach { program ->
+                        ProgramSequenceChip(
+                            program = program,
+                            copy = copy,
+                            textScale = textScale,
+                            opaque = opaque,
+                            selected = settings.lastProgramId == program.id,
+                            enabled = !locked,
+                            onClick = {
+                                controller.selectProgram(
+                                    if (settings.lastProgramId == program.id) null else program.id,
+                                )
+                                onConfigCommit()
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+                val selectedProgramId = settings.lastProgramId
+                if (selectedProgramId != null) {
+                    copy.programSequence[selectedProgramId]?.let { sequence ->
+                        Text(
+                            text = sequence,
+                            fontSize = CloudbreathTokens.scaled(CloudbreathTokens.MetaSize, textScale),
+                            fontWeight = CloudbreathTokens.BodyWeight,
+                            color = CloudbreathTokens.TextMuted,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+
             // Rhythm: label + three 60dp cards in one tight group.
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 CloudSectionLabel(copy.sectionRhythm, textScale)
@@ -918,6 +963,71 @@ private fun SoundscapeSegmentedRow(
     }
 }
 
+/**
+ * A guided-sequence choice card: same glass-card language as [ModeCard]
+ * (cloud glass surface, 16dp radius, selected blue fill + gradient rim,
+ * gaze hover, 60dp minimum hit target and the same locked-state alpha rule).
+ * The card shows the bilingual program name and its total minutes; the segment
+ * timeline line is rendered by the ConfigPanel below the chip row.
+ */
+@Composable
+private fun ProgramSequenceChip(
+    program: SessionProgram,
+    copy: CloudbreathCopy,
+    selected: Boolean,
+    enabled: Boolean,
+    textScale: Float,
+    opaque: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(CloudbreathTokens.RadiusControl)
+    val name = copy.programName[program.id].orEmpty()
+    val sequence = copy.programSequence[program.id].orEmpty()
+    Box(
+        modifier = modifier
+            .heightIn(min = CloudbreathTokens.HitMin)
+            .cloudGlassSurface(
+                shape = shape,
+                fill = if (selected) CloudbreathTokens.AccentSurface else CloudbreathTokens.GlassSurface,
+                opaque = opaque,
+                rim = if (selected) CloudbreathTokens.SelectedRim else CloudbreathTokens.EdgeLight,
+            )
+            .spatialHoverEffect()
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .semantics {
+                contentDescription = "$name，$sequence"
+                this.selected = selected
+            }
+            // Same readability rule as ModeCard / CloudChoiceChip: the selected
+            // card stays fully opaque while a locked config recedes the rest.
+            .alpha(if (enabled || selected) 1f else 0.6f)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = name,
+                fontSize = CloudbreathTokens.scaled(CloudbreathTokens.BodySize, textScale),
+                fontWeight = CloudbreathTokens.StrongWeight,
+                color = if (selected) CloudbreathTokens.TextOnAccent else CloudbreathTokens.TextPrimary,
+                maxLines = 1,
+            )
+            Text(
+                text = copy.minutesOption(program.totalMinutes),
+                fontSize = CloudbreathTokens.scaled(CloudbreathTokens.MetaSize, textScale),
+                fontWeight = CloudbreathTokens.BodyWeight,
+                color = if (selected) {
+                    CloudbreathTokens.TextOnAccent.copy(alpha = 0.9f)
+                } else {
+                    CloudbreathTokens.TextMuted
+                },
+                maxLines = 1,
+            )
+        }
+    }
+}
+
 @Composable
 private fun ModeCard(
     mode: BreathMode,
@@ -1062,6 +1172,29 @@ private fun StagePanel(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
+                // Guided-sequence memory point: the auto-switching segment
+                // indicator (序列 i/n · 当前节律). Only multi-segment programs
+                // render it; plain mode sessions keep the old phase stack.
+                if (active && frame != null && frame.segmentCount > 1) {
+                    Text(
+                        text = copy.programSegmentIndicator(
+                            frame.segmentIndex + 1,
+                            frame.segmentCount,
+                            copy.modeName[frame.mode].orEmpty(),
+                        ),
+                        modifier = Modifier
+                            .cloudGlassSurface(
+                                shape = RoundedCornerShape(CloudbreathTokens.RadiusPill),
+                                fill = CloudbreathTokens.GlassPill,
+                                opaque = opaque,
+                            )
+                            .padding(horizontal = 14.dp, vertical = 6.dp),
+                        fontSize = CloudbreathTokens.scaled(CloudbreathTokens.MetaSize, textScale),
+                        fontWeight = CloudbreathTokens.StrongWeight,
+                        color = CloudbreathTokens.AccentInk,
+                        maxLines = 1,
+                    )
+                }
                 if (status == SessionStatus.READY) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,

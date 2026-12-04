@@ -2,33 +2,54 @@ package io.github.boulea7.cloudbreath.core
 
 /**
  * Immutable session configuration chosen in READY: one [BreathMode] and a
- * duration from [BreathPatterns.DURATION_OPTIONS_MINUTES].
+ * duration from [BreathPatterns.DURATION_OPTIONS_MINUTES], or a guided
+ * [SessionProgram] ([programId]) whose segment total supplies the duration
+ * and whose segments drive the rhythm timeline.
  */
 data class SessionConfig(
     val mode: BreathMode = BreathMode.DEFAULT,
     val durationMinutes: Int = BreathPatterns.DEFAULT_DURATION_MINUTES,
+    val programId: String? = null,
 ) {
     val plannedMs: Long
         get() = durationMinutes.toLong() * CloudbreathTime.MINUTE_MS
 
     /** Coerce persisted / external values into the supported option set. */
-    fun normalized(): SessionConfig = SessionConfig(
-        mode = BreathMode.fromId(mode.id),
-        durationMinutes = if (durationMinutes in BreathPatterns.DURATION_OPTIONS_MINUTES) {
-            durationMinutes
-        } else {
-            BreathPatterns.DEFAULT_DURATION_MINUTES
-        },
-    )
+    fun normalized(): SessionConfig {
+        // A known sequence owns the duration: its total (6 or 8 minutes)
+        // deliberately bypasses the manual 3/5/10 duration whitelist.
+        val program = SessionPrograms.byId(programId)
+        if (program != null) {
+            return SessionConfig(
+                mode = BreathMode.fromId(mode.id),
+                durationMinutes = program.totalMinutes,
+                programId = program.id,
+            )
+        }
+        return SessionConfig(
+            mode = BreathMode.fromId(mode.id),
+            durationMinutes = if (durationMinutes in BreathPatterns.DURATION_OPTIONS_MINUTES) {
+                durationMinutes
+            } else {
+                BreathPatterns.DEFAULT_DURATION_MINUTES
+            },
+            programId = null,
+        )
+    }
 
     companion object {
         /** Build from SharedPreferences-style raw values with safe defaults. */
-        fun fromRaw(modeId: String?, durationMinutes: Int?): SessionConfig =
+        fun fromRaw(
+            modeId: String?,
+            durationMinutes: Int?,
+            programId: String? = null,
+        ): SessionConfig =
             SessionConfig(
                 mode = BreathMode.fromId(modeId),
                 durationMinutes = durationMinutes
                     ?.takeIf { it in BreathPatterns.DURATION_OPTIONS_MINUTES }
                     ?: BreathPatterns.DEFAULT_DURATION_MINUTES,
+                programId = programId,
             )
     }
 }
@@ -78,9 +99,23 @@ class BreathSession(
 
     val plannedMs: Long get() = config.plannedMs
 
+    /** The guided sequence referenced by [SessionConfig.programId], if any. */
+    private val program: SessionProgram?
+        get() = config.programId?.let(SessionPrograms::byId)
+
+    /**
+     * Timeline segments for [BreathTimeline.frameForPlan]: the program's
+     * segments in milliseconds, or one segment covering the configured mode
+     * and planned duration (the legacy single-mode path).
+     */
+    private val planSegments: List<PlanSegment>
+        get() = program?.segments?.map {
+            PlanSegment(mode = it.mode, durationMs = it.minutes * CloudbreathTime.MINUTE_MS)
+        } ?: listOf(PlanSegment(mode = config.mode, durationMs = plannedMs.coerceAtLeast(1L)))
+
     /** Current rhythm frame derived from the frozen-or-running active time. */
     val frame: BreathFrame
-        get() = BreathTimeline.frame(config.mode, activeElapsedMs, plannedMs)
+        get() = BreathTimeline.frameForPlan(planSegments, activeElapsedMs, plannedMs)
 
     /** READY -> RUNNING (gaze-pinch / Start / Space). */
     fun start(nowMs: Long = clock.nowMillis()) {
@@ -197,14 +232,19 @@ class BreathSession(
         status = SessionStatus.COMPLETED
         completedNaturally = natural
         endedAtEpochMs = nowMs
+        // A sequence's record attributes the rhythm active at the finish
+        // instant (the last segment at natural completion); plain sessions
+        // keep the configured mode.
+        val recordMode = program?.segmentAt(activeElapsedMs)?.mode ?: config.mode
         val record = CheckInFactory.create(
-            mode = config.mode,
+            mode = recordMode,
             plannedMinutes = config.durationMinutes,
             activeElapsedMs = activeElapsedMs,
             startedAtEpochMs = startedAtEpochMs,
             endedAtEpochMs = nowMs,
             completed = natural,
             calendar = calendar,
+            programId = program?.id,
         )
         checkIn = record
         return record

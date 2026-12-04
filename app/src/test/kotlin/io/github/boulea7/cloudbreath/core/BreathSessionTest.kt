@@ -384,4 +384,64 @@ class BreathSessionTest {
         assertEquals(10, valid.durationMinutes)
         assertEquals(5, SessionConfig(durationMinutes = 99).normalized().durationMinutes)
     }
+
+    @Test
+    fun programConfigRunsSegmentsAndCheckInAttributesLastSegment() {
+        val clock = FakeClock(0L)
+        // The raw config carries the program id plus the placeholder 8 minutes;
+        // normalized() resolves the program total and id.
+        val config = SessionConfig(
+            mode = BreathMode.RESONANT,
+            durationMinutes = 8,
+            programId = SessionPrograms.BEDTIME_ID,
+        ).normalized()
+        assertEquals(SessionPrograms.BEDTIME_ID, config.programId)
+        assertEquals(SessionPrograms.BEDTIME.totalMinutes, config.durationMinutes)
+
+        val s = BreathSession(config = config, clock = clock, calendar = utcCalendar)
+        s.start() // t=0, lastTick=0
+
+        // 182.8 s global: 2.8 s into the second (4-7-8) segment.
+        clock.now = 182_800L
+        s.tick()
+        assertEquals(SessionStatus.RUNNING, s.status)
+        assertEquals(182_800L, s.activeElapsedMs)
+        assertEquals(1, s.frame.segmentIndex)
+        assertEquals(2, s.frame.segmentCount)
+        assertEquals(BreathMode.FOUR_SEVEN_EIGHT, s.frame.mode)
+        assertEquals(Phase.INHALE, s.frame.phase)
+        assertEquals(2, s.frame.phaseCountdownSeconds)
+
+        // Drive the remaining time in 30 s ticks until the 8-minute plan settles.
+        while (s.status == SessionStatus.RUNNING) {
+            clock.now += 30_000L
+            s.tick()
+        }
+
+        assertEquals(SessionStatus.COMPLETED, s.status)
+        assertTrue(s.completedNaturally)
+        assertEquals(480_000L, s.activeElapsedMs)
+        val record = s.checkIn
+        assertNotNull(record)
+        record!!
+        assertEquals(SessionPrograms.BEDTIME_ID, record.programId)
+        // The finish instant is at the last segment -> 4-7-8.
+        assertEquals("478", record.mode)
+        assertEquals(8, record.plannedMinutes)
+        assertTrue(record.completed)
+    }
+
+    @Test
+    fun unknownProgramIdNormalizesBackToManualConfig() {
+        val config = SessionConfig(
+            mode = BreathMode.BOX,
+            durationMinutes = 5,
+            programId = "cal m46",
+        ).normalized()
+        assertNull(config.programId)
+        assertEquals(BreathMode.BOX, config.mode)
+        assertEquals(5, config.durationMinutes)
+        // fromRaw passes the program id through untouched (normalization resolves it).
+        assertEquals("bedtime", SessionConfig.fromRaw("resonant", 5, "bedtime").programId)
+    }
 }

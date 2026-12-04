@@ -2,6 +2,7 @@ package io.github.boulea7.cloudbreath.core
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -93,6 +94,20 @@ class CloudbreathSettingsTest {
     }
 
     @Test
+    fun lastProgramIdKeepsKnownIdsAndNormalizesUnknownToNull() {
+        assertNull(CloudbreathSettings().lastProgramId)
+
+        val bedtime = CloudbreathSettings(lastProgramId = SessionPrograms.BEDTIME_ID).normalized()
+        assertEquals(SessionPrograms.BEDTIME_ID, bedtime.lastProgramId)
+
+        val reset = CloudbreathSettings(lastProgramId = SessionPrograms.RESET_ID).normalized()
+        assertEquals(SessionPrograms.RESET_ID, reset.lastProgramId)
+
+        val corrupted = CloudbreathSettings(lastProgramId = "cal m46").normalized()
+        assertNull(corrupted.lastProgramId)
+    }
+
+    @Test
     fun prefsKeyConstantsMatchSpec() {
         assertEquals("cloudbreath_settings", CloudbreathSettings.PREFS_NAME)
         assertEquals("locale", CloudbreathSettings.KEY_LOCALE)
@@ -110,5 +125,6 @@ class CloudbreathSettingsTest {
         assertEquals("ambient_wind_volume", CloudbreathSettings.KEY_AMBIENT_WIND_VOLUME)
         assertEquals("lastMode", CloudbreathSettings.KEY_LAST_MODE)
         assertEquals("lastDurationMinutes", CloudbreathSettings.KEY_LAST_DURATION_MINUTES)
+        assertEquals("lastProgramId", CloudbreathSettings.KEY_LAST_PROGRAM)
     }
 }

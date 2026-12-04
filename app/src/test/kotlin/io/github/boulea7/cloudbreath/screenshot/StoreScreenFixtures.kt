@@ -5,6 +5,7 @@ import io.github.boulea7.cloudbreath.core.BreathMode
 import io.github.boulea7.cloudbreath.core.Clock
 import io.github.boulea7.cloudbreath.core.JournalRepository
 import io.github.boulea7.cloudbreath.core.Phase
+import io.github.boulea7.cloudbreath.core.SessionPrograms
 import io.github.boulea7.cloudbreath.core.SessionStatus
 import io.github.boulea7.cloudbreath.state.CloudbreathController
 import java.time.LocalDate
@@ -24,6 +25,8 @@ import java.time.ZoneId
  *  - [inhaleController] drives a real 4-7-8 session with an injected clock
  *    and parks it 2.8 s into the 4 s inhale phase (label 吸气, countdown 2,
  *    cloud expanded);
+ *  - [programController] drives the bedtime sequence past its 3-minute
+ *    boundary and parks 2.8 s into the 4-7-8 second segment (序列 2/2 capsule);
  *  - [settingsController] configures the three-channel soundscape mix so the
  *    scrolled settings panel shows Rain / Forest birds / Wind with volumes;
  *  - [journalController] runs 22 real sessions across 12 consecutive days
@@ -71,6 +74,47 @@ object StoreScreenFixtures {
         }
         check(controller.frame?.phase == Phase.INHALE) {
             "fixture frame must be INHALE, was ${controller.frame?.phase}"
+        }
+        return controller
+    }
+
+    /**
+     * Real RUNNING guided sequence parked 2.8 s into the second segment of
+     * the bedtime program (RESONANT 3 min -> 4-7-8 5 min). The fake clock
+     * starts at 10:00 local and advances exactly past the 180 s segment
+     * boundary plus [PROGRAM_SECOND_SEGMENT_ELAPSED_MS]; the frame must report
+     * segmentIndex=1 / FOUR_SEVEN_EIGHT / INHALE (countdown 2) and the stage
+     * renders the 序列 2/2 indicator capsule.
+     */
+    fun programController(): CloudbreathController {
+        val startEpoch = LocalDate.now(zone).atTime(10, 0).atZone(zone).toInstant().toEpochMilli()
+        val clock = MutableClock(startEpoch)
+        val controller = newController(clock)
+        controller.updateSettings {
+            it.copy(
+                lastProgramId = SessionPrograms.BEDTIME_ID,
+                lastMode = BreathMode.RESONANT,
+                lastDurationMinutes = 5,
+            )
+        }
+        controller.startSession()
+        clock.now = startEpoch + PROGRAM_FIRST_SEGMENT_MS + PROGRAM_SECOND_SEGMENT_ELAPSED_MS
+        controller.pump()
+
+        check(controller.sessionStatus == SessionStatus.RUNNING) {
+            "program fixture session must be RUNNING, was ${controller.sessionStatus}"
+        }
+        check(controller.frame?.segmentIndex == 1) {
+            "program fixture frame must be on segment 1, was ${controller.frame?.segmentIndex}"
+        }
+        check(controller.frame?.segmentCount == 2) {
+            "program fixture frame must report 2 segments, was ${controller.frame?.segmentCount}"
+        }
+        check(controller.frame?.mode == BreathMode.FOUR_SEVEN_EIGHT) {
+            "program fixture frame must be FOUR_SEVEN_EIGHT, was ${controller.frame?.mode}"
+        }
+        check(controller.frame?.phase == Phase.INHALE) {
+            "program fixture frame must be INHALE, was ${controller.frame?.phase}"
         }
         return controller
     }
@@ -156,6 +200,13 @@ object StoreScreenFixtures {
 
     /** 2.8 s into the 4 s 4-7-8 inhale: countdown ceil(1200/1000) = 2. */
     private const val INHALE_ELAPSED_MS: Long = 2_800L
+
+    /** Bedtime program first segment (RESONANT 3 min) boundary. */
+    private const val PROGRAM_FIRST_SEGMENT_MS: Long = 180_000L
+
+    /** 2.8 s into the bedtime program's second 4-7-8 segment (inhale countdown 2). */
+    private const val PROGRAM_SECOND_SEGMENT_ELAPSED_MS: Long = 2_800L
+
     private const val COMPLETION_OVERSHOOT_MS: Long = 250L
     const val STREAK_DAYS: Int = 12
     const val TOTAL_SESSIONS: Int = 22

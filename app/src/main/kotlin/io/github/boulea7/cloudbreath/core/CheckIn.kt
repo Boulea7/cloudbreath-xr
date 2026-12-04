@@ -23,6 +23,12 @@ data class CheckIn(
     val completed: Boolean,
     val startedAtEpochMs: Long,
     val endedAtEpochMs: Long,
+    /**
+     * Stable [SessionProgram.id] when the session ran a guided sequence;
+     * null for a plain single-mode session. Additive optional field
+     * (schemaVersion stays 1); old journal.json records parse as null.
+     */
+    val programId: String? = null,
 ) {
     /** A record lights its calendar day only at >= 60 active seconds (SPEC 6.2). */
     val lightsCalendarDay: Boolean
@@ -54,6 +60,7 @@ object CheckInFactory {
         endedAtEpochMs: Long,
         completed: Boolean,
         calendar: CloudbreathCalendar,
+        programId: String? = null,
     ): CheckIn {
         val actualSeconds = (activeElapsedMs / CloudbreathTime.SECOND_MS).toInt()
         return CheckIn(
@@ -65,6 +72,7 @@ object CheckInFactory {
             completed = completed,
             startedAtEpochMs = startedAtEpochMs ?: endedAtEpochMs,
             endedAtEpochMs = endedAtEpochMs,
+            programId = programId,
         )
     }
 }

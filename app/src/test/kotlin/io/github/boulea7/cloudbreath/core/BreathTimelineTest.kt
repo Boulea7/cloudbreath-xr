@@ -156,4 +156,68 @@ class BreathTimelineTest {
         assertEquals(0L, frame.sessionRemainingMs)
         assertEquals(1.0, frame.sessionProgress, 1e-12)
     }
+
+    @Test
+    fun frameForPlanSwitchesModeAtCumulativeBoundaryAndReportsSegment() {
+        // Bedtime-shaped plan: RESONANT 3 min [0,180000) -> 4-7-8 5 min.
+        val segments = listOf(
+            PlanSegment(BreathMode.RESONANT, 180_000L),
+            PlanSegment(BreathMode.FOUR_SEVEN_EIGHT, 300_000L),
+        )
+
+        // 182.8 s global = 2.8 s into the 4-7-8 segment: still its 4 s inhale,
+        // 1.2 s remaining -> countdown ceiling 2.
+        val midSecond = BreathTimeline.frameForPlan(
+            segments = segments,
+            activeElapsedMs = 182_800L,
+            plannedMs = 480_000L,
+        )
+        assertEquals(BreathMode.FOUR_SEVEN_EIGHT, midSecond.mode)
+        assertEquals(1, midSecond.segmentIndex)
+        assertEquals(2, midSecond.segmentCount)
+        assertEquals(Phase.INHALE, midSecond.phase)
+        assertEquals(2_800L, midSecond.phaseElapsedMs)
+        assertEquals(1_200L, midSecond.phaseRemainingMs)
+        assertEquals(2, midSecond.phaseCountdownSeconds)
+        // Session fields stay global.
+        assertEquals(297_200L, midSecond.sessionRemainingMs)
+        assertEquals(182_800.0 / 480_000.0, midSecond.sessionProgress, 1e-12)
+
+        // At global zero the first segment owns the frame.
+        val atZero = BreathTimeline.frameForPlan(segments, 0L, 480_000L)
+        assertEquals(0, atZero.segmentIndex)
+        assertEquals(2, atZero.segmentCount)
+        assertEquals(BreathMode.RESONANT, atZero.mode)
+        assertEquals(Phase.INHALE, atZero.phase)
+        // Resonant inhale is 5500 ms -> ceiling countdown starts at 6.
+        assertEquals(5_500L, atZero.phaseRemainingMs)
+        assertEquals(6, atZero.phaseCountdownSeconds)
+
+        // Exact cumulative boundary belongs to the next segment at phase 0.
+        val atBoundary = BreathTimeline.frameForPlan(segments, 180_000L, 480_000L)
+        assertEquals(1, atBoundary.segmentIndex)
+        assertEquals(BreathMode.FOUR_SEVEN_EIGHT, atBoundary.mode)
+        assertEquals(Phase.INHALE, atBoundary.phase)
+        assertEquals(0L, atBoundary.phaseElapsedMs)
+        assertEquals(4_000L, atBoundary.phaseRemainingMs)
+
+        // At the total plan the last segment is selected.
+        val atPlanEnd = BreathTimeline.frameForPlan(segments, 480_000L, 480_000L)
+        assertEquals(1, atPlanEnd.segmentIndex)
+        assertEquals(0L, atPlanEnd.sessionRemainingMs)
+        assertEquals(1.0, atPlanEnd.sessionProgress, 1e-12)
+    }
+
+    @Test
+    fun legacyFrameDefaultsToSingleSegmentAndKeepsOverRunCycleMath() {
+        // The delegated legacy frame reports segmentCount=1 / index=0 and keeps
+        // the raw over-run phase math locked by largeDeltaWalksManyCycles.
+        val frame = BreathTimeline.frame(BreathMode.FOUR_SEVEN_EIGHT, 1_800_000L, 600_000L)
+        assertEquals(0, frame.segmentIndex)
+        assertEquals(1, frame.segmentCount)
+        assertEquals(94, frame.cycleCount)
+        assertEquals(Phase.EXHALE, frame.phase)
+        assertEquals(3_000L, frame.phaseElapsedMs)
+        assertEquals(5_000L, frame.phaseRemainingMs)
+    }
 }

@@ -50,6 +50,8 @@ object JournalCodec {
         .put("completed", c.completed)
         .put("startedAtEpochMs", c.startedAtEpochMs)
         .put("endedAtEpochMs", c.endedAtEpochMs)
+        // Null is omitted by org.json, so plain-session records stay byte-shaped.
+        .put("programId", c.programId)
 
     /**
      * Strict on identity/timing fields (missing required fields throws so the
@@ -61,6 +63,13 @@ object JournalCodec {
     fun checkInFromJson(o: JSONObject): CheckIn {
         val date = o.getString("date")
         require(JournalStats.parseDayKey(date) != null) { "invalid check-in date: $date" }
+        // Additive optional field: journals written before sequences have no
+        // programId (or an explicit JSON null) and must parse as null.
+        val programId = if (o.has("programId") && !o.isNull("programId")) {
+            o.optString("programId")
+        } else {
+            null
+        }
         return CheckIn(
             id = o.getString("id"),
             date = date,
@@ -70,6 +79,7 @@ object JournalCodec {
             completed = o.optBoolean("completed", false),
             startedAtEpochMs = o.optLong("startedAtEpochMs", 0L),
             endedAtEpochMs = o.getLong("endedAtEpochMs"),
+            programId = programId,
         )
     }
 }

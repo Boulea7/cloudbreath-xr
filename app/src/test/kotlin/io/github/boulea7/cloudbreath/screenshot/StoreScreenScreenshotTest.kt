@@ -33,6 +33,10 @@ import java.io.FileInputStream
  *                                    (Chinese defaults: Resonant mode, Rain)
  *   real-stage-inhale-zh.png        same stage driven mid-INHALE of 4-7-8
  *                                    (吸气 + countdown 2, expanded cloud)
+ *   real-stage-program-zh.png        bedtime sequence at segment 2/2
+ *                                    (ConfigPanel 练习序列 group with the
+ *                                    selected 睡前放松 card + sequence line;
+ *                                    stage capsule 序列 2/2 · 4-7-8 呼吸)
  *   real-settings-soundscape-zh.png  360x680dp settings Subwindow scrolled to
  *                                    the three-channel soundscape mix
  *   real-journal-calendar-zh.png     720x820dp second window with 12
@@ -64,6 +68,13 @@ class StoreScreenScreenshotTest {
     fun realStageInhaleChinese() {
         val controller = StoreScreenFixtures.inhaleController()
         captureStorePng("real-stage-inhale-zh.png") { StageCaptureHost(controller) }
+    }
+
+    @Test
+    @Config(qualifiers = STAGE_QUALIFIERS, application = Application::class)
+    fun realStageProgramSequenceChinese() {
+        val controller = StoreScreenFixtures.programController()
+        captureStorePng("real-stage-program-zh.png") { StageCaptureHost(controller) }
     }
 
     @Test

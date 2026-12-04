@@ -2,6 +2,7 @@ package io.github.boulea7.cloudbreath.core
 
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -49,6 +50,57 @@ class JournalCodecTest {
         val bad = recordJson("bad", "not-a-date")
         val thrown = runCatching { JournalCodec.checkInFromJson(bad) }.exceptionOrNull()
         assertTrue("expected IllegalArgumentException for bad date, got $thrown", thrown is IllegalArgumentException)
+    }
+
+    @Test
+    fun checkInWithProgramIdRoundTripsThroughJson() {
+        val original = CheckIn(
+            id = "ci-program",
+            date = "2026-12-04",
+            mode = "478",
+            plannedMinutes = 8,
+            actualSeconds = 480,
+            completed = true,
+            startedAtEpochMs = 1_733_300_000_000L - 480_000L,
+            endedAtEpochMs = 1_733_300_000_000L,
+            programId = SessionPrograms.BEDTIME_ID,
+        )
+
+        val json = JournalCodec.checkInToJson(original)
+        assertEquals(SessionPrograms.BEDTIME_ID, json.optString("programId"))
+
+        val parsed = JournalCodec.checkInFromJson(json)
+        assertEquals(original, parsed)
+        assertEquals(SessionPrograms.BEDTIME_ID, parsed.programId)
+
+        // The full document codec keeps the field on the record.
+        val data = JournalCodec.fromJson(
+            JSONObject().put("checkIns", org.json.JSONArray().put(json)),
+        )
+        assertEquals(SessionPrograms.BEDTIME_ID, data.checkIns.single().programId)
+    }
+
+    @Test
+    fun legacyJsonWithoutProgramIdParsesProgramIdAsNull() {
+        // Old journal.json records have no programId field at all.
+        val legacy = recordJson("legacy", "2026-12-04")
+        assertFalse(legacy.has("programId"))
+        val parsed = JournalCodec.checkInFromJson(legacy)
+        assertNull(parsed.programId)
+
+        // An explicit JSON null must also normalize to null.
+        val explicitNull = recordJson("null-program", "2026-12-04")
+            .put("programId", JSONObject.NULL)
+        assertTrue(explicitNull.isNull("programId"))
+        assertNull(JournalCodec.checkInFromJson(explicitNull).programId)
+
+        // Serializing a plain session omits the key entirely (schemaVersion stays 1).
+        val plain = CheckIn(
+            id = "plain", date = "2026-12-04", mode = "box", plannedMinutes = 5,
+            actualSeconds = 300, completed = true,
+            startedAtEpochMs = 1L, endedAtEpochMs = 2L,
+        )
+        assertFalse(JournalCodec.checkInToJson(plain).has("programId"))
     }
 
     @Test

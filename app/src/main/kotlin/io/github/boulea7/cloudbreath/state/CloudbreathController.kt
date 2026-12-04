@@ -20,6 +20,7 @@ import io.github.boulea7.cloudbreath.core.JournalRepository
 import io.github.boulea7.cloudbreath.core.JournalStatsSnapshot
 import io.github.boulea7.cloudbreath.core.JournalStore
 import io.github.boulea7.cloudbreath.core.SessionConfig
+import io.github.boulea7.cloudbreath.core.SessionPrograms
 import io.github.boulea7.cloudbreath.core.SessionStatus
 import io.github.boulea7.cloudbreath.core.SystemClock
 import io.github.boulea7.cloudbreath.platform.SettingsPrefs
@@ -195,13 +196,25 @@ class CloudbreathController(
 
     fun selectMode(mode: BreathMode) {
         if (configLocked()) return
-        updateSettings { it.copy(lastMode = mode) }
+        // Choosing a single rhythm manually exits the guided sequence.
+        updateSettings { it.copy(lastMode = mode, lastProgramId = null) }
     }
 
     fun selectDurationMinutes(minutes: Int) {
         if (configLocked()) return
         if (minutes !in io.github.boulea7.cloudbreath.core.BreathPatterns.DURATION_OPTIONS_MINUTES) return
-        updateSettings { it.copy(lastDurationMinutes = minutes) }
+        // Choosing a manual duration exits the guided sequence.
+        updateSettings { it.copy(lastDurationMinutes = minutes, lastProgramId = null) }
+    }
+
+    /**
+     * Selects (or toggles off when tapping the selected program again) a guided
+     * [io.github.boulea7.cloudbreath.core.SessionProgram]. The program's total
+     * minutes take effect through [SessionConfig.normalized] at [startSession].
+     */
+    fun selectProgram(programId: String?) {
+        if (configLocked()) return
+        updateSettings { it.copy(lastProgramId = SessionPrograms.byId(programId)?.id) }
     }
 
     /**
@@ -291,11 +304,12 @@ class CloudbreathController(
         }
     }
 
-    /** Start a fresh session with the currently configured mode / duration. */
+    /** Start a fresh session with the currently configured mode / duration / sequence. */
     fun startSession() {
         val config = SessionConfig(
             mode = settings.lastMode,
             durationMinutes = settings.lastDurationMinutes,
+            programId = settings.lastProgramId,
         ).normalized()
         val newSession = BreathSession(config = config, clock = clock, calendar = calendar)
         session = newSession

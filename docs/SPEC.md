@@ -58,6 +58,23 @@
 - 云团形变是引擎相位进度的纯函数（不使用独立动画时钟，保证暂停/切后台后不错位）：吸气进度 `p∈[0,1]` 用正弦映射 `e = 0.5 - 0.5*cos(πp)`，缩放 `scale = 0.88 + 0.22*e`（0.88↔1.10），光晕 alpha `0.45 + 0.55*e`；呼气反向；两个屏息相位保持端点值，仅允许 ≤2% 的极慢光晕呼吸（`reduceMotion` 时关闭）。
 - 相位文案键：`phase_inhale`=吸气/Inhale、`phase_hold`=屏息/Hold、`phase_exhale`=呼气/Exhale；倒计时数字 44sp SemiBold；相位切换文字淡入 150–260ms。
 
+#### 4.1.1 无语音练习序列（`SessionProgram`，候选 #2）
+
+序列是「多个已核验节律分段」的时间线组合，**不新增第 4 个 `BreathMode`、不引入 CALM_46**：所有分段都取自上表三种模式，序列只负责按时间自动切换节律与显示分段进度，不包含语音/引导内容。
+
+| 程序 id | 名称（中 / EN） | 分段（mode, minutes） | 总时长 |
+| --- | --- | --- | --- |
+| `bedtime` | 睡前放松 / Wind-down | `resonant` 3min → `478` 5min | 8 min（480000 ms） |
+| `reset` | 快速重置 / Quick reset | `box` 3min → `478` 3min | 6 min（360000 ms） |
+
+- 领域模型（纯 Kotlin，JVM 单测覆盖 `SessionProgramTest`）：`ProgramSegment(mode, minutes)`（`minutes>0`）；`SessionProgram(id, segments)` 提供 `totalMinutes=sumOf{it.minutes}`、`plannedMs=totalMinutes*CloudbreathTime.MINUTE_MS`、`segmentIndexAt(activeElapsedMs)` 与 `segmentAt(...)`；`SessionPrograms.ALL/byId` 为唯一注册表。
+- **半开分段边界**：累计边界 `b_i = Σ_{j≤i} minutes_j*60000`；查找规则为 `elapsed < b_i || i == lastIndex` 命中第 i 段——恰好落在边界属于下一段（段内相位进度 0），`elapsed == plannedMs` 归最后一段。
+- 时间线：`BreathTimeline.frameForPlan(segments: List<PlanSegment>, activeElapsedMs, plannedMs)` 先按各段 `durationMs` 累计边界定位当前段与段起点 `segStart`，段内时间走该模式既有相位表数学（抽为 `walkPattern(pattern, localElapsed)` helper，相位/周期/倒计时语义与 §4.1 完全一致）；`sessionRemainingMs/sessionProgress` 仍用全局 elapsed/planned；返回 `BreathFrame.mode` 为当前段模式，并在参数列表末尾追加带默认值的 `segmentIndex=0`、`segmentCount=1`。旧 `BreathTimeline.frame(mode, elapsed, planned)` 委托 `frameForPlan(listOf(PlanSegment(mode, planned.coerceAtLeast(1L))), …)`，既有断言逐字节不变（含超计划时长的纯函数循环数学）。
+- 配置与持久化：`SessionConfig` 增加末参 `programId: String? = null`；`normalized()` 先 `SessionPrograms.byId(programId)`，命中则返回 `mode=BreathMode.fromId(mode.id)`、`durationMinutes=program.totalMinutes`、`programId=program.id`（**绕过 3/5/10 时长白名单**），未命中走原逻辑且 `programId` 归一为 null；`fromRaw` 增加同名末参透传。`CloudbreathSettings.lastProgramId: String?`（位于 `lastDurationMinutes` 后）经 `normalized()` 用 `byId` 归一未知 id 为 null，SharedPreferences key 为 `lastProgramId`（`SettingsPrefs` load/persist，null 写入即移除）。
+- 控制器：`selectProgram(id?)` 在非锁定态写入归一后的 `lastProgramId`（UI 对已选程序再点一次传 null 即取消）；`selectMode/selectDurationMinutes` 的 copy 同时把 `lastProgramId` 置 null（手动选单节律/时长即退出序列）；`startSession()` 把 `settings.lastProgramId` 传入 `SessionConfig` 后 `.normalized()`，序列总时长自动生效；完成面板「再来一次」走同一 `startSession()`，重放同一序列。会话进行中配置锁定，序列卡与模式/时长卡同一 `enabled=!locked` + 选中卡满透明度规则。
+- 打卡增量字段：`CheckIn` 末尾增加 `programId: String? = null`，`CheckInFactory.create` 增加同名末参；`BreathSession.finish()` 的记录模式取 `program?.segmentAt(activeElapsedMs)?.mode ?: config.mode`（自然完成时即末段模式，如 bedtime 记录 `mode="478"`、`plannedMinutes=8`、`programId="bedtime"`）。`JournalCodec.checkInToJson` 写 `programId`（null 时 org.json 省略），`checkInFromJson` 仅在字段存在且非 JSON null 时读取，旧 `journal.json` 无此字段解析为 null；**`schemaVersion` 保持 1**（纯增量可选字段）。
+- UI 可见记忆点：`ConfigPanel` 滚动列最顶部新增「练习序列 / Guided sequences」组（`CloudSectionLabel` + 一行两个 `weight(1f)` 的 `ProgramSequenceChip`，复用 ModeCard 玻璃卡样式与语义 `selected`/`contentDescription="$name，$sequence"`），选中卡下方一行 MetaSize/TextMuted 序列文案；`StagePanel` 底部相位 Column 最前面在 `active && frame.segmentCount>1` 时渲染玻璃胶囊 `copy.programSegmentIndicator(i,n,mode)`（中「序列 i/n · 模式名」/ 英「Sequence i/n · mode」），即自动换节律的可见分段进度。
+
 ### 4.2 界面状态机
 
 ```
@@ -154,6 +171,7 @@ RUNNING/PAUSED ──「结束」──▶ END_CONFIRM（主窗口内确认卡�
 | `ambient_wind_enabled` / `ambient_wind_volume` | bool / float | false / 0.50 | 风通道 |
 | `lastMode` | string | `resonant` | `478` / `box` / `resonant` |
 | `lastDurationMinutes` | int | 5 | 3 / 5 / 10 |
+| `lastProgramId` | string? | null | `bedtime` / `reset`；选中练习序列时持久化，手动选节律/时长或再次点选已选序列时清空；未知 id 归一为 null（见 §4.1.1） |
 
 ### 6.2 打卡文件 `filesDir/cloudbreath/journal.json`
 
@@ -182,6 +200,7 @@ RUNNING/PAUSED ──「结束」──▶ END_CONFIRM（主窗口内确认卡�
 - 打卡日判定：当天存在 `actualSeconds >= 60` 的记录即点亮日历；不足 60 秒的记录保留在最近列表但不点亮、不计分钟。
 - 派生统计集中在纯函数 `JournalStats`（配单测）：`streak` = 从今天向前连续有打卡日的天数；今天无记录但昨天有则从昨天起算（不断签）；`totalMinutes = floor(sum(actualSeconds)/60)`；`sessionCount = checkIns.size`；`monthDays` = 当月去重打卡日数；日历格强度按当日累计分钟分 0 / 1–4 / 5–9 / 10–19 / ≥20 五档。
 - `schemaVersion` 当前 1，预留迁移链，新字段一律给默认值。设置内提供「清空全部打卡数据」（确认对话框 + 24dp 破坏性间距），删除 journal 文件并重置内存仓库。
+- 打卡记录可选字段 `programId`（`bedtime` / `reset`，见 §4.1.1）：序列会话写入所运行程序 id，`mode` 取结束时刻所在分段的模式；普通单节律会话与旧 journal.json 无此字段，解析为 null，不升 schemaVersion。
 
 ## 7. 音频与触觉
 

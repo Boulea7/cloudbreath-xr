@@ -3,6 +3,7 @@ package io.github.boulea7.cloudbreath.i18n
 import io.github.boulea7.cloudbreath.core.AppLocale
 import io.github.boulea7.cloudbreath.core.BreathMode
 import io.github.boulea7.cloudbreath.core.JournalStats
+import io.github.boulea7.cloudbreath.core.SessionPrograms
 
 /**
  * All user-facing copy for Cloudbreath in one bilingual data class (same pattern
@@ -28,6 +29,11 @@ data class CloudbreathCopy(
     val sectionDuration: String,
     val sectionSoundscape: String,
     val sectionAudioMix: String,
+    // Guided practice sequences (segmented auto-switching rhythms)
+    val sectionPrograms: String,
+    val programName: Map<String, String>,
+    val programSequence: Map<String, String>,
+    val programSegmentIndicator: (Int, Int, String) -> String,
     val modeName: Map<BreathMode, String>,
     val modeSubtitle: Map<BreathMode, String>,
     val minutesOption: (Int) -> String,
@@ -139,6 +145,16 @@ object CloudbreathStrings {
         sectionDuration = "时长",
         sectionSoundscape = "音景",
         sectionAudioMix = "音景混音",
+        sectionPrograms = "练习序列",
+        programName = mapOf(
+            SessionPrograms.BEDTIME_ID to "睡前放松",
+            SessionPrograms.RESET_ID to "快速重置",
+        ),
+        programSequence = mapOf(
+            SessionPrograms.BEDTIME_ID to "共振 3 分钟 → 4-7-8 5 分钟",
+            SessionPrograms.RESET_ID to "方块 3 分钟 → 4-7-8 3 分钟",
+        ),
+        programSegmentIndicator = { i, n, m -> "序列 $i/$n · $m" },
         modeName = mapOf(
             BreathMode.FOUR_SEVEN_EIGHT to "4-7-8 呼吸",
             BreathMode.BOX to "方块呼吸",
@@ -262,6 +278,16 @@ object CloudbreathStrings {
         sectionDuration = "Duration",
         sectionSoundscape = "Soundscape",
         sectionAudioMix = "Soundscape mix",
+        sectionPrograms = "Guided sequences",
+        programName = mapOf(
+            SessionPrograms.BEDTIME_ID to "Wind-down",
+            SessionPrograms.RESET_ID to "Quick reset",
+        ),
+        programSequence = mapOf(
+            SessionPrograms.BEDTIME_ID to "Resonant 3 min → 4-7-8 5 min",
+            SessionPrograms.RESET_ID to "Box 3 min → 4-7-8 3 min",
+        ),
+        programSegmentIndicator = { i, n, m -> "Sequence $i/$n · $m" },
         modeName = mapOf(
             BreathMode.FOUR_SEVEN_EIGHT to "4-7-8 Breathing",
             BreathMode.BOX to "Box Breathing",

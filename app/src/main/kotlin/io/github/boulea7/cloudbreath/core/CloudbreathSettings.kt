@@ -46,6 +46,8 @@ data class CloudbreathSettings(
     val wind: AmbientChannelSettings = AmbientChannelSettings(enabled = false, volume = DEFAULT_AMBIENT_VOLUME),
     val lastMode: BreathMode = BreathMode.DEFAULT,
     val lastDurationMinutes: Int = BreathPatterns.DEFAULT_DURATION_MINUTES,
+    /** Last selected guided [SessionProgram.id]; null for manual mode/duration. */
+    val lastProgramId: String? = null,
 ) {
     /** Returns a copy with every numeric / enum value constrained to supported ranges. */
     fun normalized(): CloudbreathSettings = copy(
@@ -61,6 +63,8 @@ data class CloudbreathSettings(
         } else {
             BreathPatterns.DEFAULT_DURATION_MINUTES
         },
+        // Unknown / stale program ids normalize to null (manual configuration).
+        lastProgramId = SessionPrograms.byId(lastProgramId)?.id,
     )
 
     companion object {
@@ -82,6 +86,7 @@ data class CloudbreathSettings(
         const val KEY_AMBIENT_WIND_VOLUME: String = "ambient_wind_volume"
         const val KEY_LAST_MODE: String = "lastMode"
         const val KEY_LAST_DURATION_MINUTES: String = "lastDurationMinutes"
+        const val KEY_LAST_PROGRAM: String = "lastProgramId"
 
         const val TEXT_SCALE_NORMAL: Float = 1.0f
         const val TEXT_SCALE_LARGE: Float = 1.15f
