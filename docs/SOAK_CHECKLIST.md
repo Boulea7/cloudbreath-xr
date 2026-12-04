@@ -213,5 +213,5 @@ ANDROID_HOME=$HOME/Library/Android/sdk \
 .venv/bin/python tools/make_poster.py
 
 # 提交物料/清单静态校验（要求 FAIL 0）
-python3 -I /Users/ln/Developer/Personal/vibelab-starter/tools/vibelab_check.py /Users/ln/Developer/Personal/cloudbreath-xr
+python3 -I ~/Developer/Personal/vibelab-starter/tools/vibelab_check.py ~/Developer/Personal/cloudbreath-xr
 ```
