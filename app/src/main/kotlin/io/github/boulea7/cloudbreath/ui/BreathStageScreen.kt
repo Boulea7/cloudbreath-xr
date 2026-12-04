@@ -997,6 +997,12 @@ private fun ConfigPanel(
         // Locked-config notice in a FIXED slot below the scroll box: it never
         // enters the bottom fade ramp, so the two-line lock sentence stays
         // fully readable on the inhale/paused/program store frames (P1 fix).
+        // The 12dp vertical padding (vs the 6dp in the first draft) sizes the
+        // fixed slot so the weighted scroll viewport's fold lands around
+        // y=1042px on the 2240x1360 render: for manual locked frames it sits
+        // in the gap between the 时长 heading and the duration chips, and for
+        // the program frame (whose sequence caption shifts content down) it
+        // sits after the last rhythm card — no half-cut chip or heading.
         if (locked) {
             Row(
                 modifier = Modifier
@@ -1006,7 +1012,7 @@ private fun ConfigPanel(
                         fill = CloudbreathTokens.GlassControl,
                         opaque = opaque,
                     )
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                    .padding(horizontal = 12.dp, vertical = 12.dp),
             ) {
                 Text(
                     text = copy.configLockedHint,

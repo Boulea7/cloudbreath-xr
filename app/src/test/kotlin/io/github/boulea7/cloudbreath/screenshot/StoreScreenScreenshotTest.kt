@@ -337,9 +337,12 @@ class StoreScreenScreenshotTest {
         // the same 1040dp height as the companion frame (1520x2080 PNG).
         private const val JOURNAL_EMPTY_QUALIFIERS = "w760dp-h1040dp-xhdpi"
 
-        // Scroll the settings column (~620dp of language/text/toggle/cue rows)
-        // down to the 音景混音 section; px at xhdpi density 2.0. Tuned against
-        // the rendered PNG and clamped by the scroll state to the real max.
-        private const val SETTINGS_MIX_SCROLL_PX = 1_240
+        // Scroll the settings column down to the 音景混音 section so all three
+        // channel blocks (Rain / Forest birds / Wind) including the Wind
+        // volume slider are fully inside the 680dp panel. px at xhdpi density
+        // 2.0. The Item 3 replay-onboarding row was inserted above the cue
+        // rows, shifting the mix block ~150px down in scroll content, so the
+        // offset was retuned from 1240 to 1430 against the rendered PNG.
+        private const val SETTINGS_MIX_SCROLL_PX = 1_430
     }
 }
