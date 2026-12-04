@@ -74,12 +74,23 @@ object JournalCodec {
             id = o.getString("id"),
             date = date,
             mode = o.getString("mode"),
-            plannedMinutes = o.optInt("plannedMinutes", 0),
-            actualSeconds = o.optInt("actualSeconds", 0),
+            // Numeric fields cross the disk trust boundary: a corrupt or
+            // hand-edited journal must not inject negative / overflowing
+            // counters into JournalStats.sumOf (which can go negative or wrap
+            // Int). Real sessions are <= 10 planned minutes and <= that active
+            // seconds; the caps below are generous sanity bounds.
+            plannedMinutes = o.optInt("plannedMinutes", 0).coerceIn(0, MAX_PLANNED_MINUTES),
+            actualSeconds = o.optInt("actualSeconds", 0).coerceIn(0, MAX_RECORD_ACTIVE_SECONDS),
             completed = o.optBoolean("completed", false),
             startedAtEpochMs = o.optLong("startedAtEpochMs", 0L),
             endedAtEpochMs = o.getLong("endedAtEpochMs"),
             programId = programId,
         )
     }
+
+    /** Sanity cap for a parsed planned duration (minutes); real max is 10. */
+    const val MAX_PLANNED_MINUTES: Int = 120
+
+    /** Sanity cap for a parsed active duration (seconds); real max is ~600. */
+    const val MAX_RECORD_ACTIVE_SECONDS: Int = 24 * 60 * 60
 }

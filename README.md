@@ -118,10 +118,12 @@ app/src/main/kotlin/io/github/boulea7/cloudbreath/
   ui/          BreathStageScreen / BreathCompanionBar / JournalWindow /
                SettingsSubwindow / CloudCanvas（原创云）/ CloudIcons（原创矢量）/ CloudControls / Overlays
 app/src/main/assets/audio/  5 个 CC0 OGG（见 ASSET_CREDITS.md）
-app/src/test/.../            125 个测试（app/build/test-results XML 实测 0 失败/错误/跳过）：
-                             114 个 core/state/ui 纯 JVM 单测（core 10 类 98 个 + state 2 类 9 个 +
-                             伴侣条相位映射 7 个；相位常量/周期、序列分段边界、暂停不计、streak、
-                             近 7 天聚合、日历档位、JSON 增量字段与恢复、设置归一化、完成竞态与写队列等），
+app/src/test/.../            130 个测试（app/build/test-results XML 实测 0 失败/错误/跳过）：
+                             119 个 core/state/ui 纯 JVM 单测（core 11 类 101 个，含 codec
+                             数值归一；state 3 类 11 个，含 46 模拟分钟固定种子浸泡
+                             SoakSimulationTest；伴侣条相位映射 7 个；相位常量/周期、序列分段
+                             边界、暂停不计、streak、近 7 天聚合、日历档位、JSON 增量字段与恢复、
+                             设置归一化、完成竞态与写队列等），
                              另 11 个 screenshot Roborazzi/Robolectric 真实 Compose 渲染测试
                              （READY 中英、吸气、练习序列、暂停、完成面板、音景设置、
                              无障碍设置顶部、打卡日历、日历伴侣条、空日历）
@@ -152,6 +154,9 @@ node ../pico-space-pro-kit/tools/spatial-lint/cli.mjs --strict \
 
 真机安装、启动、截图与 30 分钟 soak 由用户本人在 PICO Space Pro 上执行
 （Agent 不对头显执行任何 adb 写操作）；Agent 的验证边界为编译、JVM 单测、lint 与代码审查。
+30 分钟头显浸泡协议（每 5 分钟检查点、观测项、可选 `adb dumpsys meminfo/gfxinfo`
+只读命令、通过/失败判据）、风险→代码位置对照表与自动化 46 分钟浸泡模拟结果见
+[docs/SOAK_CHECKLIST.md](docs/SOAK_CHECKLIST.md)。
 
 ## 隐私与数据
 
