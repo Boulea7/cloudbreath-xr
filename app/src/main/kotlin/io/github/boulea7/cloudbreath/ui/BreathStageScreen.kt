@@ -571,7 +571,10 @@ private fun TopBar(
         TopBarAction(
             label = copy.languageShortOther,
             textScale = textScale,
-            accent = true,
+            // V16: the language toggle is a neutral GlassControl capsule like
+            // Journal/Settings, not the single accent CTA — the three top-bar
+            // actions share one visual axis.
+            accent = false,
             onClick = onToggleLocale,
         )
         TopBarAction(
@@ -691,6 +694,12 @@ private fun ConfigPanel(
     modifier: Modifier = Modifier,
 ) {
     val settings = controller.settings
+    // A selected guided program owns rhythm + duration while it is the active
+    // configuration: the three rhythm cards and five duration chips render no
+    // manual check in READY (the program chip is the single selection truth),
+    // and while locked mid-session the rhythm check follows the live frame's
+    // current segment mode (e.g. bedtime segment 2 is 4-7-8).
+    val program = settings.lastProgramId?.let { SessionPrograms.byId(it) }
     Column(
         modifier = modifier
             .cloudGlassSurface(
@@ -698,11 +707,13 @@ private fun ConfigPanel(
                 fill = CloudbreathTokens.GlassCard,
                 opaque = opaque,
             )
-            // Vertical padding tightened to 4dp so the taller five-program grid
-            // still leaves the duration row inside the scroll viewport at 0.
-            .padding(horizontal = 16.dp, vertical = 4.dp),
-        // Tight gap between the scroll column and the pinned cue footer.
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+            // Vertical padding tightened to 2dp so the five-program grid plus
+            // the program-driven hint still leaves the duration row above the
+            // shortened fade ramp at 1120x680.
+            .padding(horizontal = 16.dp, vertical = 2.dp),
+        // Tight gap between the scroll column, the fixed locked-hint slot and
+        // the pinned cue footer.
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         // The scrollable configuration groups occupy the remaining height; the
         // cue-sound compact row is a pinned footer below this box, so the
@@ -772,6 +783,15 @@ private fun ConfigPanel(
                         )
                     }
                 }
+                // Explains why the rhythm/duration groups show no manual
+                // selection while a sequence is active (V03 consistency).
+                Text(
+                    text = copy.programDrivenHint,
+                    fontSize = CloudbreathTokens.scaled(CloudbreathTokens.MetaSize, textScale),
+                    fontWeight = CloudbreathTokens.BodyWeight,
+                    color = CloudbreathTokens.TextMuted,
+                    maxLines = 1,
+                )
             }
 
             // Rhythm: label + three 60dp cards in one tight group.
@@ -782,10 +802,15 @@ private fun ConfigPanel(
                     lineHeight = CloudbreathTokens.scaled(CloudbreathTokens.SectionSize, textScale) * 1.15f,
                 )
                 BreathMode.entries.forEach { mode ->
+                    // With a program active the check follows the live segment
+                    // while running/paused; in READY (program chosen but not
+                    // started) no rhythm card is checked. Manual mode picks
+                    // keep reading lastMode.
+                    val liveMode = if (locked) controller.frame?.mode else null
                     ModeCard(
                         mode = mode,
                         copy = copy,
-                        selected = settings.lastMode == mode,
+                        selected = if (program != null) liveMode == mode else settings.lastMode == mode,
                         enabled = !locked,
                         textScale = textScale,
                         opaque = opaque,
@@ -814,7 +839,10 @@ private fun ConfigPanel(
                     BreathPatterns.DURATION_OPTIONS_MINUTES.forEach { minutes ->
                         CloudChoiceChip(
                             label = copy.minutesOption(minutes),
-                            selected = settings.lastDurationMinutes == minutes,
+                            // A program's total length is the sequence's own
+                            // schedule; the manual duration row must not show a
+                            // stale blue check (V03 deep-sleep contradiction).
+                            selected = if (program != null) false else settings.lastDurationMinutes == minutes,
                             enabled = !locked,
                             textScale = textScale,
                             opaque = opaque,
@@ -825,14 +853,6 @@ private fun ConfigPanel(
                             compact = true,
                         )
                     }
-                }
-                if (locked) {
-                    Text(
-                        text = copy.configLockedHint,
-                        fontSize = CloudbreathTokens.scaled(CloudbreathTokens.MetaSize, textScale),
-                        fontWeight = CloudbreathTokens.BodyWeight,
-                        color = CloudbreathTokens.TextMuted,
-                    )
                 }
             }
 
@@ -846,14 +866,11 @@ private fun ConfigPanel(
             // (always visible at scroll=0); a bottom fade marks this column as
             // scrollable when the soundscape block extends past the viewport.
             //
-            // The extra fold gap before this last group keeps the scroll edge
-            // inside empty spacing at scroll=0 for every fixture state (zh/en,
-            // shorter Latin card metrics, locked hint, program sequence line),
-            // so no section heading or card is ever half-sliced by the fold /
-            // fade on the store frames. The gap is deliberately generous because
-            // the English card rows are shorter and the program state adds the
-            // sequence caption in the first group.
-            Spacer(Modifier.height(40.dp))
+            // The small gap before this last group keeps the scroll edge inside
+            // empty spacing at scroll=0 for every fixture state (zh/en, shorter
+            // Latin card metrics, program hint line); the shortened 14dp fade
+            // ramps only over its last ~4dp so no selected chip is washed.
+            Spacer(Modifier.height(12.dp))
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 CloudSectionLabel(copy.sectionSoundscape, textScale)
                 SoundscapeSegmentedRow(
@@ -945,6 +962,31 @@ private fun ConfigPanel(
             ConfigScrollBottomFade(modifier = Modifier.align(Alignment.BottomCenter))
         } // scroll box
 
+        // Locked-config notice in a FIXED slot below the scroll box: it never
+        // enters the bottom fade ramp, so the two-line lock sentence stays
+        // fully readable on the inhale/paused/program store frames (P1 fix).
+        if (locked) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .cloudGlassSurface(
+                        shape = RoundedCornerShape(CloudbreathTokens.RadiusControl),
+                        fill = CloudbreathTokens.GlassControl,
+                        opaque = opaque,
+                    )
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+            ) {
+                Text(
+                    text = copy.configLockedHint,
+                    fontSize = CloudbreathTokens.scaled(CloudbreathTokens.MetaSize, textScale),
+                    fontWeight = CloudbreathTokens.BodyWeight,
+                    color = CloudbreathTokens.TextSecondary,
+                    maxLines = 2,
+                    lineHeight = CloudbreathTokens.scaled(CloudbreathTokens.MetaSize, textScale) * 1.3f,
+                )
+            }
+        }
+
         // Pinned cue-sound footer: switch + volume in one compact row, always
         // visible at scroll=0 at the default 1120x680 window size.
         CueSoundCompactRow(
@@ -968,24 +1010,26 @@ private fun ConfigPanel(
 
 /**
  * Soft bottom fade at the lower edge of the config scroll column. The gradient
- * stays fully transparent through its upper ~60% and ramps to the opaque
+ * stays fully transparent through its upper 72% and ramps to the opaque
  * card-interior milk ([CloudbreathTokens.GlassWindowOpaque], matching the
  * composited [CloudbreathTokens.GlassCard] over the window) only over the last
- * ~11dp, so a row that reaches the viewport edge dissolves into the panel at
- * the exact clip instead of showing a hard-clipped text line; the ramp is kept
- * short so a whole heading/card sitting just above the fold stays fully legible.
- * The overlay carries no pointer-input modifier; scroll gestures pass through.
+ * ~4dp of the 14dp overlay, so the blue selected chip row above the fold can
+ * never be washed by the ramp (the old 22dp / 60% stop let ~9dp of ramp
+ * cover the selected 5-minute chip). A row that reaches the viewport edge
+ * still dissolves into the panel at the exact clip instead of showing a
+ * hard-clipped text line. The overlay carries no pointer-input modifier;
+ * scroll gestures pass through.
  */
 @Composable
 private fun ConfigScrollBottomFade(modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(22.dp)
+            .height(14.dp)
             .background(
                 Brush.verticalGradient(
                     0.0f to Color.Transparent,
-                    0.6f to Color.Transparent,
+                    0.72f to Color.Transparent,
                     1.0f to CloudbreathTokens.GlassWindowOpaque,
                 ),
             ),
@@ -1081,7 +1125,7 @@ private fun ProgramSequenceChip(
             .heightIn(min = CloudbreathTokens.HitMin)
             .cloudGlassSurface(
                 shape = shape,
-                fill = if (selected) CloudbreathTokens.AccentSurface else CloudbreathTokens.GlassSurface,
+                fill = if (selected) CloudbreathTokens.AccentSurface else CloudbreathTokens.GlassCard,
                 opaque = opaque,
                 rim = if (selected) CloudbreathTokens.SelectedRim else CloudbreathTokens.EdgeLight,
             )
@@ -1139,7 +1183,7 @@ private fun ModeCard(
             .heightIn(min = CloudbreathTokens.HitMin)
             .cloudGlassSurface(
                 shape = shape,
-                fill = if (selected) CloudbreathTokens.AccentSurface else CloudbreathTokens.GlassSurface,
+                fill = if (selected) CloudbreathTokens.AccentSurface else CloudbreathTokens.GlassCard,
                 opaque = opaque,
                 rim = if (selected) CloudbreathTokens.SelectedRim else CloudbreathTokens.EdgeLight,
             )
@@ -1384,11 +1428,17 @@ private fun StagePanel(
             }
         }
 
-        // Primary control row.
+        // Primary control row. Center the CTA + end group on the cloud stage
+        // axis (V17): spacedBy alone left-packed the pair against the stage's
+        // left edge; Alignment.CenterHorizontally keeps the 24dp destructive
+        // gap and puts the group on the cloud's vertical centerline.
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(CloudbreathTokens.DestructiveGap),
+            horizontalArrangement = Arrangement.spacedBy(
+                CloudbreathTokens.DestructiveGap,
+                Alignment.CenterHorizontally,
+            ),
         ) {
             val (ctaLabel, ctaIcon) = when (status) {
                 SessionStatus.RUNNING -> copy.pause to PicoIcons.Outlined.PlayerPause

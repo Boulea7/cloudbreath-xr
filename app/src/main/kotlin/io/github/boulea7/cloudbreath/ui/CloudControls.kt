@@ -269,7 +269,7 @@ fun CueSoundCompactRow(
             .heightIn(min = CloudbreathTokens.HitMin)
             .cloudGlassSurface(
                 shape = RoundedCornerShape(CloudbreathTokens.RadiusControl),
-                fill = CloudbreathTokens.GlassSurface,
+                fill = CloudbreathTokens.GlassCard,
                 opaque = opaque,
             )
             .padding(horizontal = 12.dp),
@@ -337,7 +337,10 @@ fun CloudChoiceChip(
     compact: Boolean = false,
 ) {
     val shape = RoundedCornerShape(CloudbreathTokens.RadiusControl)
-    val fill = if (selected) CloudbreathTokens.AccentSurface else CloudbreathTokens.GlassSurface
+    // Unselected chips share the 72% GlassCard of the config panel cards so
+    // the chip row reads as one card family against the GlassCard panel; the
+    // opaque path early-returns to a solid fill regardless of this alpha.
+    val fill = if (selected) CloudbreathTokens.AccentSurface else CloudbreathTokens.GlassCard
     val rim = if (selected) CloudbreathTokens.SelectedRim else CloudbreathTokens.EdgeLight
     Box(
         modifier = modifier
