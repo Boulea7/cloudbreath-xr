@@ -2,6 +2,7 @@ package io.github.boulea7.cloudbreath.i18n
 
 import io.github.boulea7.cloudbreath.core.AppLocale
 import io.github.boulea7.cloudbreath.core.BreathMode
+import io.github.boulea7.cloudbreath.core.CloudbreathTime
 import io.github.boulea7.cloudbreath.core.JournalStats
 import io.github.boulea7.cloudbreath.core.SessionPrograms
 
@@ -142,6 +143,21 @@ data class CloudbreathCopy(
     val recoveryUnknownVersion: String,
     val recoveryWriteFailed: String,
     val noticeDismiss: String,
+    // Health / safety (non-medical disclaimer, settings + completion + store)
+    val sectionSafety: String,
+    val safetyNoteFull: String,
+    val completedFirstSubtitle: String,
+    val completionFootnote: String,
+    // First-run three-step onboarding card + settings replay entry
+    val onboardingTitle: String,
+    val onboardingStep1: String,
+    val onboardingStep2: String,
+    val onboardingInputHint: String,
+    val onboardingStep3: String,
+    val onboardingSafety: String,
+    val onboardingPrimary: String,
+    val onboardingSecondary: String,
+    val replayOnboarding: String,
 )
 
 object CloudbreathStrings {
@@ -181,12 +197,12 @@ object CloudbreathStrings {
             BreathMode.RESONANT to "共振呼吸",
         ),
         modeSubtitle = mapOf(
-            BreathMode.FOUR_SEVEN_EIGHT to "吸 4 · 屏 7 · 呼 8 秒",
-            BreathMode.BOX to "吸屏呼屏 4-4-4-4",
-            BreathMode.RESONANT to "约每分钟 5.5 次",
+            BreathMode.FOUR_SEVEN_EIGHT to "吸 4 秒 · 屏息 7 秒 · 呼 8 秒",
+            BreathMode.BOX to "吸 / 屏 / 呼 / 屏，各 4 秒",
+            BreathMode.RESONANT to "吸 5.5 秒 · 呼 5.4 秒，约 5.5 次/分",
         ),
         minutesOption = { n -> "$n 分钟" },
-        configLockedHint = "练习进行中，模式与时长将在下次练习生效",
+        configLockedHint = "练习中节律与时长已锁定，结束后可调整；新选择下次练习生效",
         programDrivenHint = "序列模式下节律与时长由序列自动安排",
         channelRain = "雨",
         channelBirds = "森林鸟鸣",
@@ -197,8 +213,8 @@ object CloudbreathStrings {
         cueLabel = "相位提示音（轻柔钟声）",
         cueVolumeLabel = "提示音音量",
         cueCompactLabel = "提示音",
-        hintReady = "注视云团，捏合开始",
-        hintReadyModes = "4-7-8 · 方块 4-4-4-4 · 共振约 5.5 次/分",
+        hintReady = "注视云团捏合开始，也可以点「开始」",
+        hintReadyModes = "跟随云团胀缩：云变大时吸气，变小时呼气",
         phaseInhale = "吸气",
         phaseHold = "屏息",
         phaseExhale = "呼气",
@@ -225,9 +241,7 @@ object CloudbreathStrings {
         endedTitle = "已记录本次练习",
         completedSubtitle = { mode, minutes -> "$mode · $minutes 分钟" },
         earlySubtitle = { mode, minutes, seconds ->
-            val m = seconds / 60
-            val s = seconds % 60
-            "$mode · 计划 $minutes 分钟 · 实际 ${m}分${s}秒"
+            "$mode · 计划 $minutes 分钟 · 实际 ${CloudbreathTime.formatHumanDuration(seconds, english = false)}"
         },
         statStreak = "连续天数",
         statTotalMinutes = "累计分钟",
@@ -252,7 +266,7 @@ object CloudbreathStrings {
             }
         },
         recentTitle = "最近记录",
-        recentEmpty = "完成第一次练习后，这里会出现打卡记录",
+        recentEmpty = "还没有打卡记录。完成一次练习后，这里会出现练习日期、节律与时长。",
         journalEmptyCta = "开始第一次呼吸",
         recordCompletedTag = "自然完成",
         recordEarlyTag = "提前结束",
@@ -261,7 +275,7 @@ object CloudbreathStrings {
             // of crashing the recent-records row during composition.
             JournalStats.parseDayKey(key)?.let { "${it.monthValue}月${it.dayOfMonth}日" } ?: key
         },
-        trendTitle = "近 7 天趋势",
+        trendTitle = "近 7 天练习分钟",
         trendDayLabels = listOf("一", "二", "三", "四", "五", "六", "日"),
         trendBarDescription = { d, m -> "周$d 练习 $m 分钟" },
         settingsTitle = "设置",
@@ -285,12 +299,25 @@ object CloudbreathStrings {
         clearConfirmConfirm = "清空",
         sectionAbout = "关于",
         aboutVersion = "云息 Cloudbreath · v0.1.0",
-        aboutLicense = "代码 MIT · 音景 CC0（见仓库 ASSET_CREDITS.md）",
+        aboutLicense = "代码基于 MIT 许可开源 · 音景为 CC0 公有领域素材，署名见开源仓库",
         recoveryRestored = "打卡主文件不可读，已从备份恢复",
         recoveryReset = "打卡数据文件损坏，已隔离并以空记录启动",
         recoveryUnknownVersion = "打卡数据来自更新版本，当前版本无法读取",
         recoveryWriteFailed = "打卡写入磁盘失败，本次练习仍保留在内存中；请检查存储空间",
         noticeDismiss = "知道了",
+        sectionSafety = "使用提示",
+        safetyNoteFull = "云息是一款日常放松与呼吸练习工具，不是医疗设备，不提供诊断或治疗建议，也不能替代专业医疗帮助。练习过程中如感到头晕、胸闷、气短或其他不适，请立即停止练习并恢复自然呼吸。如有呼吸系统、心血管相关疾病，或处于孕期、术后恢复期等情况，请先咨询专业医生。",
+        completedFirstSubtitle = "这是你的第一次练习，打卡已自动保存。",
+        completionFootnote = "放松练习不能替代医疗建议；如感不适请停止。",
+        onboardingTitle = "开始第一次呼吸",
+        onboardingStep1 = "选一个节律：新手直接用默认的「共振呼吸」即可，也可以试试 4-7-8 或方块。",
+        onboardingStep2 = "点「开始」或注视云团捏合；跟着云的胀缩和「吸气 / 屏息 / 呼气」文字呼吸。",
+        onboardingInputHint = "也支持手柄扳机、Space / Enter 与数字键 1 / 2 / 3。",
+        onboardingStep3 = "结束后自动打卡；在「打卡日历」里查看连续天数、月历与近 7 天趋势。",
+        onboardingSafety = "练习中如头晕或不适，请立即停止。云息不是医疗设备。",
+        onboardingPrimary = "开始第一次练习",
+        onboardingSecondary = "先自己看看",
+        replayOnboarding = "重新查看首次引导",
     )
 
     private val enUs = CloudbreathCopy(
@@ -328,12 +355,12 @@ object CloudbreathStrings {
             BreathMode.RESONANT to "Resonant",
         ),
         modeSubtitle = mapOf(
-            BreathMode.FOUR_SEVEN_EIGHT to "Inhale 4 · Hold 7 · Exhale 8",
-            BreathMode.BOX to "Inhale-Hold-Exhale-Hold 4-4-4-4",
-            BreathMode.RESONANT to "~5.5 breaths per minute",
+            BreathMode.FOUR_SEVEN_EIGHT to "Inhale 4 s · Hold 7 s · Exhale 8 s",
+            BreathMode.BOX to "Inhale / Hold / Exhale / Hold, 4 s each",
+            BreathMode.RESONANT to "Inhale 5.5 s · Exhale 5.4 s · ~5.5/min",
         ),
         minutesOption = { n -> "$n min" },
-        configLockedHint = "Session in progress; mode and duration apply next time",
+        configLockedHint = "Rhythm and duration are locked during this session; change them after it ends. New choices apply next time.",
         programDrivenHint = "Rhythm and duration follow the selected sequence automatically",
         channelRain = "Rain",
         channelBirds = "Forest birds",
@@ -344,8 +371,8 @@ object CloudbreathStrings {
         cueLabel = "Phase cue tone (soft bell)",
         cueVolumeLabel = "Cue volume",
         cueCompactLabel = "Cue",
-        hintReady = "Look at the cloud and pinch to begin",
-        hintReadyModes = "4-7-8 · Box 4-4-4-4 · Resonant ~5.5/min",
+        hintReady = "Look at the cloud and pinch to begin — or tap Start",
+        hintReadyModes = "Follow the cloud: it grows as you inhale and shrinks as you exhale",
         phaseInhale = "Inhale",
         phaseHold = "Hold",
         phaseExhale = "Exhale",
@@ -372,9 +399,7 @@ object CloudbreathStrings {
         endedTitle = "Session saved",
         completedSubtitle = { mode, minutes -> "$mode · $minutes min" },
         earlySubtitle = { mode, planned, seconds ->
-            val m = seconds / 60
-            val s = seconds % 60
-            "$mode · planned $planned min · actual ${m}m ${s}s"
+            "$mode · planned $planned min · actual ${CloudbreathTime.formatHumanDuration(seconds, english = true)}"
         },
         statStreak = "Day streak",
         statTotalMinutes = "Total minutes",
@@ -399,7 +424,7 @@ object CloudbreathStrings {
             }
         },
         recentTitle = "Recent sessions",
-        recentEmpty = "Complete your first session and your check-ins will appear here.",
+        recentEmpty = "No check-ins yet. After your first session, your practice date, rhythm and duration will appear here.",
         journalEmptyCta = "Start your first breath",
         recordCompletedTag = "Completed",
         recordEarlyTag = "Early end",
@@ -409,7 +434,7 @@ object CloudbreathStrings {
                 "${MONTH_ABBR_EN[it.monthValue - 1]} ${it.dayOfMonth}"
             } ?: key
         },
-        trendTitle = "Last 7 days",
+        trendTitle = "Last 7 days · minutes",
         trendDayLabels = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"),
         trendBarDescription = { d, m -> "$d: $m min" },
         settingsTitle = "Settings",
@@ -433,12 +458,25 @@ object CloudbreathStrings {
         clearConfirmConfirm = "Clear all",
         sectionAbout = "About",
         aboutVersion = "Cloudbreath · v0.1.0",
-        aboutLicense = "Code MIT · Soundscapes CC0 (see ASSET_CREDITS.md)",
+        aboutLicense = "Code under MIT · Soundscapes are CC0 public domain; credits in the open-source repository",
         recoveryRestored = "The main journal file was unreadable; restored from backup",
         recoveryReset = "The journal file was corrupt; it was quarantined and a fresh journal started",
         recoveryUnknownVersion = "The journal uses a newer schema and cannot be read by this version",
         recoveryWriteFailed = "Could not write the check-in to disk; this session is kept in memory. Check storage.",
         noticeDismiss = "Dismiss",
+        sectionSafety = "Safety notes",
+        safetyNoteFull = "Cloudbreath is an everyday relaxation and breathing-practice tool. It is not a medical device and does not provide diagnosis or treatment or replace professional medical care. If you feel dizzy, short of breath, or unwell at any point, stop immediately and return to natural breathing. If you have respiratory or cardiovascular conditions, are pregnant, or are recovering from surgery, consult a qualified clinician first.",
+        completedFirstSubtitle = "This is your first session — your check-in is saved automatically.",
+        completionFootnote = "Relaxation practice is not a substitute for medical advice. Stop if you feel unwell.",
+        onboardingTitle = "Your first breath",
+        onboardingStep1 = "Pick a rhythm: beginners can keep the default Resonant, or try 4-7-8 or Box.",
+        onboardingStep2 = "Tap Start, or look at the cloud and pinch. Follow the cloud's growth and the Inhale / Hold / Exhale words.",
+        onboardingInputHint = "Controller trigger, Space / Enter and keys 1 / 2 / 3 work too.",
+        onboardingStep3 = "Your session is checked in automatically when it ends. Open Journal for streaks, the month calendar and the last-7-days trend.",
+        onboardingSafety = "Stop immediately if you feel dizzy or unwell. Cloudbreath is not a medical device.",
+        onboardingPrimary = "Start my first session",
+        onboardingSecondary = "Look around first",
+        replayOnboarding = "Replay first-run guide",
     )
 
     private val MONTH_NAMES_EN = listOf(

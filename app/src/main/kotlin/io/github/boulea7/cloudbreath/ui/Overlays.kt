@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.pico.spatial.ui.design.Button
 import com.pico.spatial.ui.design.ButtonDefaults
@@ -270,10 +271,13 @@ fun CompletionPanel(
                 color = CloudbreathTokens.TextPrimary,
             )
             Text(
-                text = if (info.natural) {
-                    copy.completedSubtitle(modeName, info.checkIn.plannedMinutes)
-                } else {
-                    copy.earlySubtitle(modeName, info.checkIn.plannedMinutes, info.checkIn.actualSeconds)
+                text = when {
+                    // First-ever session gets the dedicated saved-check-in line
+                    // (onboarding report §7); later natural completions keep the
+                    // mode + planned-minutes summary.
+                    info.natural && info.firstSession -> copy.completedFirstSubtitle
+                    info.natural -> copy.completedSubtitle(modeName, info.checkIn.plannedMinutes)
+                    else -> copy.earlySubtitle(modeName, info.checkIn.plannedMinutes, info.checkIn.actualSeconds)
                 },
                 fontSize = CloudbreathTokens.scaled(CloudbreathTokens.BodySize, ts),
                 fontWeight = CloudbreathTokens.BodyWeight,
@@ -370,6 +374,18 @@ fun CompletionPanel(
                     )
                 }
             }
+
+            // Non-medical safety footnote pinned under the action row so every
+            // completion frame carries the disclaimer (r3 safety productization).
+            Text(
+                text = copy.completionFootnote,
+                modifier = Modifier.fillMaxWidth(),
+                fontSize = CloudbreathTokens.scaled(CloudbreathTokens.MetaSize, ts),
+                fontWeight = CloudbreathTokens.BodyWeight,
+                color = CloudbreathTokens.TextMuted,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+            )
         }
     }
 }

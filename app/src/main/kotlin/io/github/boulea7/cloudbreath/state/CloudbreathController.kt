@@ -40,6 +40,8 @@ data class CompletionInfo(
     val streak: Int,
     val totalMinutes: Int,
     val monthDays: Int,
+    /** True exactly when this check-in is the user's first recorded session. */
+    val firstSession: Boolean = false,
 )
 
 /**
@@ -536,6 +538,9 @@ class CloudbreathController(
                 streak = stats.streak,
                 totalMinutes = stats.totalMinutes,
                 monthDays = stats.monthDays,
+                // stats.sessionCount is checkIns.size after the append above, so
+                // the first committed session yields exactly 1.
+                firstSession = stats.sessionCount <= 1,
             )
             publishJournal()
             writeQueue.requestSave(repo.toJournalData(clock.nowMillis()))

@@ -34,4 +34,20 @@ object CloudbreathTime {
         val seconds = totalSeconds % 60
         return "%02d:%02d".format(minutes, seconds)
     }
+
+    /**
+     * Human-readable actual-duration label for completion subtitles and
+     * records (review finding #9: a 30 s early end must read "30 秒" / "30 s",
+     * not "0 分 30 秒"). Under 60 s uses a seconds-only form; at/over 60 s
+     * uses minutes plus a zero-padded two-digit remainder.
+     */
+    fun formatHumanDuration(totalSeconds: Int, english: Boolean): String {
+        val seconds = totalSeconds.coerceAtLeast(0)
+        if (seconds < 60) {
+            return if (english) "$seconds s" else "$seconds 秒"
+        }
+        val minutes = seconds / 60
+        val remainder = (seconds % 60).toString().padStart(2, '0')
+        return if (english) "${minutes}m ${remainder}s" else "${minutes} 分 ${remainder} 秒"
+    }
 }

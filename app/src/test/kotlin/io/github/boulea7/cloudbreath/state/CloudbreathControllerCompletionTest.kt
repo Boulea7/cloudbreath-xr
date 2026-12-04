@@ -172,4 +172,35 @@ class CloudbreathControllerCompletionTest {
         assertEquals(null, controller.completionInfo)
         assertEquals(null, controller.frame)
     }
+
+    @Test
+    fun firstSessionFlagIsTrueOnlyForTheFirstCommittedCheckIn() {
+        val clock = MutableClock(t0)
+        val repo = JournalRepository(store = null)
+        val controller = newController(clock, repo)
+        controller.selectDurationMinutes(3)
+
+        // First real 3-minute session crosses the plan via the frame pump.
+        controller.startSession()
+        clock.now = t0 + 3L * 60_000L + 250L
+        controller.pump()
+
+        assertEquals(SessionStatus.COMPLETED, controller.sessionStatus)
+        assertEquals(1, repo.checkIns.size)
+        val firstInfo = controller.completionInfo
+        assertNotNull(firstInfo)
+        assertTrue("first completion must flag firstSession", firstInfo!!.firstSession)
+
+        // Second session on a later clock instant; the flag must flip false.
+        clock.now = t0 + 30L * 60_000L
+        controller.startSession()
+        clock.now = t0 + 30L * 60_000L + 3L * 60_000L + 250L
+        controller.pump()
+
+        assertEquals(SessionStatus.COMPLETED, controller.sessionStatus)
+        assertEquals(2, repo.checkIns.size)
+        val secondInfo = controller.completionInfo
+        assertNotNull(secondInfo)
+        assertFalse("second completion must not flag firstSession", secondInfo!!.firstSession)
+    }
 }

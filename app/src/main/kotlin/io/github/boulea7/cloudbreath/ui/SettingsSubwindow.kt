@@ -282,6 +282,18 @@ fun SettingsSubwindowContent(
                 color = CloudbreathTokens.TextSecondary,
                 lineHeight = (CloudbreathTokens.MetaSize.value * ts * 1.4f).sp,
             )
+
+            // Health / safety disclaimer (onboarding #14 landing point): same
+            // full non-medical statement as PRIVACY.md section 9, placed after
+            // the data & privacy paragraph and before the clear-data action.
+            CloudSectionLabel(copy.sectionSafety, ts)
+            Text(
+                text = copy.safetyNoteFull,
+                fontSize = CloudbreathTokens.scaled(CloudbreathTokens.MetaSize, ts),
+                fontWeight = CloudbreathTokens.BodyWeight,
+                color = CloudbreathTokens.TextSecondary,
+                lineHeight = (CloudbreathTokens.MetaSize.value * ts * 1.4f).sp,
+            )
             Button(
                 onClick = { controller.openClearConfirm() },
                 modifier = Modifier
