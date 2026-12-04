@@ -129,8 +129,9 @@ The tests render the extracted inner content composables — `BreathStagePanel`
 (the exact `MainPlanarWindow` panel tree: top bar, 440dp config panel, cloud
 stage, phase/countdown, progress and CTA), `SettingsSubwindowContent` (the
 360dp-wide right Subwindow, scrolled to the three-channel soundscape mix) and
-`JournalWindowContent` (the independent `cloudbreath_journal` 720x820dp
-window). The Spatial-only hosts (`DefaultWindowContainer` / `WindowContainer`,
+`JournalWindowContent` (the independent `cloudbreath_journal` 760x960dp
+window with the near-7-day trend card, compact 50dp calendar cells and a
+150dp recent-records list). The Spatial-only hosts (`DefaultWindowContainer` / `WindowContainer`,
 the `Subwindow` wrapper, the `Augment` status pill ornament,
 `LocalSpatialNavigator` / haptic / audio CompositionLocals and the frame pump)
 are not rendered; the production call sites and behavior are unchanged and the
@@ -165,7 +166,7 @@ The committed renders (xhdpi density 2.0, so dp panel sizes map to 2× pixels):
 | `store/screens/real-stage-ready-zh.png` | 2240×1360 | 1120×680dp (`AndroidManifest` `pico.spatial.windowcontainer.defaultsize=1120x680`; `CloudbreathTokens.MainWindowWidth/Height`) | Breathing main stage, first-launch READY, Chinese defaults (Resonant mode, Rain 40%) |
 | `store/screens/real-stage-inhale-zh.png` | 2240×1360 | 1120×680dp | Same stage driven 2.8 s into the 4-7-8 inhale: 吸气 + countdown 2, expanded cloud, locked config, 剩余 04:58, 暂停/结束 |
 | `store/screens/real-settings-soundscape-zh.png` | 720×1360 | 360×680dp (`CloudbreathTokens.SubwindowWidth=360`, `heightIn(max=680)`) | Settings Subwindow scrolled to 音景混音: Rain 45% / Forest birds 60% / Wind 35% with toggles and sliders |
-| `store/screens/real-journal-calendar-zh.png` | 1440×1640 | 720×820dp (`Main.kt` `WindowContainerSize(720, 820)`; `CloudbreathTokens.JournalWidth/Height`) | Check-in calendar second window: 12-day streak, 137 minutes, 22 sessions, month grid with tiers/checks/today ring |
+| `store/screens/real-journal-calendar-zh.png` | 1520×1920 | 760×960dp (`Main.kt` `WindowContainerSize(760, 960)`; `CloudbreathTokens.JournalWidth/Height`; qualifier `w760dp-h960dp-xhdpi`) | Check-in journal second window: 12-day streak, 137 minutes, 22 sessions, 4 month days; new near-7-day trend card (7 bars, today brand blue, weekday labels), full six-week grid with bold `CheckBold` ticks / five tiers / today ring, legible disabled next-month arrow, and the first complete recent-record row in the first screen |
 | `store/screens/real-stage-ready-en.png` | 2240×1360 | 1120×680dp | Main stage in English locale (Journal / Settings / Rhythm / Soundscape / Start) |
 
 `tools/make_poster.py` composites these renders directly by default:

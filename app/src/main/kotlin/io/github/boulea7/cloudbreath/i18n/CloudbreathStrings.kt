@@ -99,6 +99,11 @@ data class CloudbreathCopy(
     val recordCompletedTag: String,
     val recordEarlyTag: String,
     val recordDate: (String) -> String,
+    // Journal weekly trend card
+    val trendTitle: String,
+    /** Monday-first weekday labels indexed by [java.time.DayOfWeek.value] - 1. */
+    val trendDayLabels: List<String>,
+    val trendBarDescription: (String, Int) -> String,
     // Settings subwindow
     val settingsTitle: String,
     val settingsClose: String,
@@ -236,6 +241,9 @@ object CloudbreathStrings {
             // of crashing the recent-records row during composition.
             JournalStats.parseDayKey(key)?.let { "${it.monthValue}月${it.dayOfMonth}日" } ?: key
         },
+        trendTitle = "近 7 天趋势",
+        trendDayLabels = listOf("一", "二", "三", "四", "五", "六", "日"),
+        trendBarDescription = { d, m -> "周$d 练习 $m 分钟" },
         settingsTitle = "设置",
         settingsClose = "关闭",
         settingLanguage = "语言",
@@ -370,6 +378,9 @@ object CloudbreathStrings {
                 "${MONTH_ABBR_EN[it.monthValue - 1]} ${it.dayOfMonth}"
             } ?: key
         },
+        trendTitle = "Last 7 days",
+        trendDayLabels = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"),
+        trendBarDescription = { d, m -> "$d: $m min" },
         settingsTitle = "Settings",
         settingsClose = "Close",
         settingLanguage = "Language",

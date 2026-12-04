@@ -134,6 +134,37 @@ class JournalStatsTest {
     }
 
     @Test
+    fun last7DayMinutesReturnsOldestToTodayWithWindowAlignment() {
+        // Window for today 2026-12-04 (Friday): 11-28 .. 12-04.
+        val today = LocalDate.of(2026, 12, 4)
+        val records = listOf(
+            checkIn("d1", "2026-12-01", 300), // 5 min  -> index 3 (Tue)
+            checkIn("d2", "2026-12-02", 600), // 10 min -> index 4 (Wed)
+            checkIn("d4", "2026-12-04", 300), // 5 min  -> last index 6 (Fri, today)
+        )
+
+        val week = JournalStats.last7DayMinutes(records, today)
+        assertEquals(7, week.size)
+        // 11-28, 11-29, 11-30 empty; 12-01=5; 12-02=10; 12-03 empty; 12-04=5.
+        assertEquals(listOf(0, 0, 0, 5, 10, 0, 5), week)
+        assertEquals(5, week.last())
+        assertEquals(10, week[4])
+
+        // No records -> seven zeros, still aligned to the supplied today.
+        assertEquals(List(7) { 0 }, JournalStats.last7DayMinutes(emptyList(), today))
+
+        // Cross-month window: today 2027-01-02 -> 2026-12-27 .. 2027-01-02;
+        // the 2026-12-31 record (offset 2) lands at index 4.
+        val nextYear = LocalDate.of(2027, 1, 2)
+        val crossMonth = JournalStats.last7DayMinutes(
+            listOf(checkIn("year-end", "2026-12-31", 300)),
+            nextYear,
+        )
+        assertEquals(listOf(0, 0, 0, 0, 5, 0, 0), crossMonth)
+        assertEquals(0, crossMonth.last())
+    }
+
+    @Test
     fun monthDaysCountsDistinctLitDaysOnlyInTargetMonth() {
         val records = listOf(
             checkIn("a", "2026-12-04", 300),

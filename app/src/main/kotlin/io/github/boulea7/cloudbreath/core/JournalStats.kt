@@ -89,6 +89,18 @@ object JournalStats {
     fun dayMinutes(checkIns: List<CheckIn>, dayKey: String): Int =
         dayActiveSeconds(checkIns, dayKey) / SECONDS_PER_MINUTE
 
+    /**
+     * Last 7 day minutes in oldest -> today order (today is the LAST element),
+     * covering `today.minusDays(6) .. today`. Each value reuses the counted
+     * record / floor-minute aggregation of [dayMinutes] keyed by `date.toString()`;
+     * days without a lighting record are 0. [LocalDate] arithmetic makes
+     * month/year boundaries transparent.
+     */
+    fun last7DayMinutes(checkIns: List<CheckIn>, today: LocalDate): List<Int> =
+        (6 downTo 0).map { offset ->
+            dayMinutes(checkIns, today.minusDays(offset.toLong()).toString())
+        }
+
     /** `totalMinutes = floor(sum(counted actualSeconds) / 60)`. */
     fun totalMinutes(checkIns: List<CheckIn>): Int =
         countedRecords(checkIns).sumOf { it.actualSeconds } / SECONDS_PER_MINUTE

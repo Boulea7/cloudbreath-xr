@@ -39,8 +39,9 @@ import java.io.FileInputStream
  *                                    stage capsule 序列 2/2 · 4-7-8 呼吸)
  *   real-settings-soundscape-zh.png  360x680dp settings Subwindow scrolled to
  *                                    the three-channel soundscape mix
- *   real-journal-calendar-zh.png     720x820dp second window with 12
- *                                    consecutive check-in days / 22 sessions
+ *   real-journal-calendar-zh.png     760x960dp second window with 12
+ *                                    consecutive check-in days / 22 sessions,
+ *                                    near-7-day trend card and bold checks
  *   real-stage-ready-en.png          main stage in English locale
  *
  * The Spatial SDK panel/scene hosts (`DefaultWindowContainer` /
@@ -200,7 +201,7 @@ class StoreScreenScreenshotTest {
         Box(modifier = Modifier.fillMaxSize()) {
             StoreBackdrop(modifier = Modifier.fillMaxSize())
             // Exact content tree used inside the independent cloudbreath_journal
-            // WindowContainer (defaultSize 720x820dp in Main.kt).
+            // WindowContainer (defaultSize 760x960dp in Main.kt).
             JournalWindowContent(
                 controller = controller,
                 copy = copy,
@@ -214,7 +215,7 @@ class StoreScreenScreenshotTest {
         // CloudbreathTokens, at xhdpi (density 2.0 -> dp sizes render 2x px).
         private const val STAGE_QUALIFIERS = "w1120dp-h680dp-xhdpi"
         private const val SETTINGS_QUALIFIERS = "w360dp-h680dp-xhdpi"
-        private const val JOURNAL_QUALIFIERS = "w720dp-h820dp-xhdpi"
+        private const val JOURNAL_QUALIFIERS = "w760dp-h960dp-xhdpi"
 
         // Scroll the settings column (~620dp of language/text/toggle/cue rows)
         // down to the 音景混音 section; px at xhdpi density 2.0. Tuned against

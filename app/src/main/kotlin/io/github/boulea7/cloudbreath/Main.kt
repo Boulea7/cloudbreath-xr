@@ -61,7 +61,12 @@ fun mainApp(scope: SpatialAppScope) =
         WindowContainer(
             id = CLOUDBREATH_JOURNAL_ID,
             resizeType = ContainerResizeType.Automatic,
-            defaultSize = WindowContainerSize(width = 720.dp, height = 820.dp, depth = 0.dp),
+            // Enlarged from 720x820 so the first rendered screen fits the
+            // four metrics, the near-7-day trend card, the full six-week
+            // calendar and at least one complete recent-record row (screenshot
+            // qualifier w760dp-h960dp-xhdpi -> 1520x1920 PNG; 940 clipped the
+            // first row's subtitle in the committed render).
+            defaultSize = WindowContainerSize(width = 760.dp, height = 960.dp, depth = 0.dp),
             form = Form.Planar,
             worldScale = WorldScale.Dynamic,
             enableMaterialBackground = true,

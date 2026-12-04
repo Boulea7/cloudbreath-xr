@@ -171,4 +171,29 @@ object CloudbreathIcons {
             quadTo(13.5f, 13f, 11.5f, 13f)
         }
     }.build()
+
+    /**
+     * Bold rounded check for calendar check-in cells and record tags. The
+     * 14dp PicoIcons.Outlined.Check rendered as a thin "⌄"-like tick at
+     * screenshot scale; this single 2.6vp round-capped path stays a clear
+     * check at 16-18dp. Drawn black and tinted at the call site.
+     */
+    val CheckBold: ImageVector = ImageVector.Builder(
+        name = "CloudbreathCheckBold",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    ).apply {
+        path(
+            stroke = SolidColor(Color.Black),
+            strokeLineWidth = 2.6f,
+            strokeLineCap = StrokeCap.Round,
+            strokeLineJoin = StrokeJoin.Round,
+        ) {
+            moveTo(5f, 12.5f)
+            lineTo(10f, 17.5f)
+            lineTo(19f, 7f)
+        }
+    }.build()
 }

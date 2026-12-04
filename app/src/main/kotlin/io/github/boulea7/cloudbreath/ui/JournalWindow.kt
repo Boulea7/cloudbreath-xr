@@ -38,7 +38,6 @@ import com.pico.spatial.ui.design.Text
 import com.pico.spatial.ui.design.icons.PicoIcons
 import com.pico.spatial.ui.design.icons.outlined.ArrowLeft
 import com.pico.spatial.ui.design.icons.outlined.ArrowRight
-import com.pico.spatial.ui.design.icons.outlined.Check
 import com.pico.spatial.ui.platform.containers.LocalSpatialNavigator
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import io.github.boulea7.cloudbreath.core.BreathMode
@@ -98,11 +97,11 @@ fun JournalWindow(controller: CloudbreathController) {
 
 /**
  * The renderable 2D content of the independent check-in journal window: four
- * headline metrics, the Monday-first 6x7 check-in calendar with five
- * cloud-blue intensity tiers + check marks + today ring, and the bounded
- * recent-records list. It contains no Spatial SDK host APIs (no navigator /
- * WindowContainer), so the JVM screenshot tests render this exact tree with
- * sample consecutive check-in data.
+ * headline metrics, the near-7-day minutes trend card, the Monday-first 6x7
+ * check-in calendar with five cloud-blue intensity tiers + bold check marks +
+ * today ring, and the bounded recent-records list. It contains no Spatial SDK
+ * host APIs (no navigator / WindowContainer), so the JVM screenshot tests
+ * render this exact tree with sample consecutive check-in data.
  */
 @Composable
 internal fun JournalWindowContent(
@@ -155,14 +154,17 @@ internal fun JournalWindowContent(
                 fill = CloudbreathTokens.GlassWindow,
                 opaque = opaque,
             )
-            .padding(CloudbreathTokens.WindowPadding),
+            // Tighter inner padding (was 24dp all sides) so the enlarged
+            // 760x940 window fits trend card + full six-week calendar + a
+            // recent row in the first rendered screen.
+            .padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(CloudbreathTokens.GapMin),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(CloudbreathTokens.GapMin),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             // 1. Title + close -------------------------------------------------
             Row(
@@ -249,6 +251,24 @@ internal fun JournalWindowContent(
                 )
             }
 
+            // 2b. Last-7-days trend (oldest -> today; labels are the actual
+            // weekday of each bar, indexed into the Monday-first copy list).
+            val trendMinutes = remember(view.revision, today) {
+                JournalStats.last7DayMinutes(view.checkIns, today)
+            }
+            val trendDayLabels = remember(today, copy) {
+                (6 downTo 0).map { offset ->
+                    copy.trendDayLabels[today.minusDays(offset.toLong()).dayOfWeek.value - 1]
+                }
+            }
+            WeeklyTrendCard(
+                copy = copy,
+                minutes = trendMinutes,
+                dayLabels = trendDayLabels,
+                textScale = ts,
+                opaque = opaque,
+            )
+
             // 3. Month calendar ------------------------------------------------
             Column(
                 modifier = Modifier
@@ -259,7 +279,7 @@ internal fun JournalWindowContent(
                         opaque = opaque,
                     )
                     .padding(CloudbreathTokens.PanelPadding),
-                verticalArrangement = Arrangement.spacedBy(CloudbreathTokens.GapMin),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 val canGoNext = yearMonth.first < today.year ||
                     (yearMonth.first == today.year && yearMonth.second < today.monthValue)
@@ -313,7 +333,14 @@ internal fun JournalWindowContent(
                         Icon(
                             imageVector = PicoIcons.Outlined.ArrowRight,
                             contentDescription = copy.monthNext,
-                            tint = LocalContentColor.current,
+                            // The disabled future-month arrow must stay legible on
+                            // the #F1EDE3 button: explicit muted ink at 65%
+                            // instead of LocalContentColor (which rendered too faint).
+                            tint = if (canGoNext) {
+                                CloudbreathTokens.TextPrimary
+                            } else {
+                                CloudbreathTokens.TextMuted.copy(alpha = 0.65f)
+                            },
                             modifier = Modifier.size(24.dp),
                         )
                     }
@@ -334,9 +361,9 @@ internal fun JournalWindowContent(
                 }
 
                 // The six week rows form their own tight group: the calendar
-                // card's 16dp spacedBy must not also separate weeks (that pushed
-                // the 6th week ~17dp past the 720x820 window viewport). Cells
-                // already carry 2dp padding, so 4dp between rows is enough.
+                // card's 10dp spacedBy must not also separate weeks (that pushed
+                // the 6th week past the journal window viewport). Cells already
+                // carry 2dp padding, so 4dp between rows is enough.
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -388,12 +415,94 @@ internal fun JournalWindowContent(
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(240.dp),
+                        .height(150.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     items(recent, key = { it.id }) { record ->
                         RecentRecordRow(record = record, copy = copy, textScale = ts, opaque = opaque)
                     }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Near-7-day minutes bar card. [minutes] is oldest -> today (last bar is
+ * today): the today bar uses the brand accent, earlier positive bars use a
+ * 35% accent wash, and zero-day bars render a 3dp HairlineStrong placeholder
+ * so the seven-column rhythm stays stable. Bar heights scale 4..44dp against
+ * the week's maximum. Each bar exposes a bilingual content description.
+ */
+@Composable
+private fun WeeklyTrendCard(
+    copy: CloudbreathCopy,
+    minutes: List<Int>,
+    dayLabels: List<String>,
+    textScale: Float,
+    opaque: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val maxMinutes = minutes.maxOrNull() ?: 0
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .cloudGlassSurface(
+                shape = RoundedCornerShape(CloudbreathTokens.RadiusPanel),
+                fill = CloudbreathTokens.GlassCard,
+                opaque = opaque,
+            )
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(
+            text = copy.trendTitle,
+            fontSize = CloudbreathTokens.scaled(CloudbreathTokens.MetaSize, textScale),
+            fontWeight = CloudbreathTokens.StrongWeight,
+            color = CloudbreathTokens.TextPrimary,
+            maxLines = 1,
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 76.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            minutes.forEachIndexed { index, minutesValue ->
+                val isToday = index == minutes.lastIndex
+                val label = dayLabels.getOrElse(index) { index.toString() }
+                val barColor = when {
+                    minutesValue <= 0 -> CloudbreathTokens.HairlineStrong
+                    isToday -> CloudbreathTokens.AccentSurface
+                    else -> CloudbreathTokens.AccentSurface.copy(alpha = 0.35f)
+                }
+                val barHeight = if (minutesValue <= 0) {
+                    3.dp
+                } else {
+                    (4f + 40f * (minutesValue.toFloat() / maxOf(1, maxMinutes))).dp
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(barHeight)
+                            .background(barColor, RoundedCornerShape(4.dp))
+                            .semantics {
+                                contentDescription = copy.trendBarDescription(label, minutesValue)
+                            },
+                    )
+                    Text(
+                        text = label,
+                        fontSize = CloudbreathTokens.scaled(CloudbreathTokens.MetaSize, textScale),
+                        fontWeight = CloudbreathTokens.BodyWeight,
+                        color = CloudbreathTokens.TextMuted,
+                        maxLines = 1,
+                    )
                 }
             }
         }
@@ -415,7 +524,7 @@ private fun MetricTile(
                 fill = CloudbreathTokens.GlassCard,
                 opaque = opaque,
             )
-            .padding(vertical = 14.dp, horizontal = 8.dp),
+            .padding(vertical = 10.dp, horizontal = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
@@ -446,7 +555,7 @@ private fun CalendarCell(
     val shape = RoundedCornerShape(CloudbreathTokens.RadiusCell)
     Box(
         modifier = modifier
-            .height(60.dp)
+            .height(50.dp)
             .padding(2.dp)
             .semantics {
                 contentDescription = copy.calendarCellDescription(
@@ -492,10 +601,10 @@ private fun CalendarCell(
                 )
                 if (cell.checked) {
                     Icon(
-                        imageVector = PicoIcons.Outlined.Check,
+                        imageVector = CloudbreathIcons.CheckBold,
                         contentDescription = null,
                         tint = CloudbreathTokens.calendarCheckTint(cell.tier),
-                        modifier = Modifier.size(14.dp),
+                        modifier = Modifier.size(18.dp),
                     )
                 }
             }
@@ -561,7 +670,7 @@ private fun RecordTag(completed: Boolean, label: String, textScale: Float) {
     ) {
         if (completed) {
             Icon(
-                imageVector = PicoIcons.Outlined.Check,
+                imageVector = CloudbreathIcons.CheckBold,
                 contentDescription = null,
                 tint = CloudbreathTokens.OkInk,
                 modifier = Modifier.size(16.dp),
