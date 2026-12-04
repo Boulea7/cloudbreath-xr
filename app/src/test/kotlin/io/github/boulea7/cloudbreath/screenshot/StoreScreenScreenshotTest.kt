@@ -223,7 +223,7 @@ class StoreScreenScreenshotTest {
     }
 
     @Test
-    @Config(qualifiers = JOURNAL_QUALIFIERS, application = Application::class)
+    @Config(qualifiers = JOURNAL_LARGE_QUALIFIERS, application = Application::class)
     fun realJournalLargeTextChinese() {
         val controller = StoreScreenFixtures.journalLargeTextZhController()
         captureStorePng("real-journal-calendar-large-zh.png") { JournalCaptureHost(controller) }
@@ -420,6 +420,8 @@ class StoreScreenScreenshotTest {
         private const val SETTINGS_TOP_QUALIFIERS = "w360dp-h830dp-xhdpi"
         private const val SETTINGS_TOP_PANEL_MAX_DP = 830
         private const val JOURNAL_QUALIFIERS = "w760dp-h980dp-xhdpi"
+        // 特大字号（1.3x）下日历与「最近记录」标题更靠下，加高窗口避免折叠线把标题切成半行。
+        private const val JOURNAL_LARGE_QUALIFIERS = "w760dp-h1160dp-xhdpi"
         // The companion shot adds the fixed top strip; the journal container
         // is resizeType=Automatic. After the r4 calendar cells grew to the
         // 56dp-min / 60dp-hit geometry and the trend card gained its value

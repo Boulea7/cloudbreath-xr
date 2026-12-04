@@ -124,16 +124,15 @@ app/src/main/kotlin/io/github/boulea7/cloudbreath/
   ui/          BreathStageScreen / BreathCompanionBar / JournalWindow /
                SettingsSubwindow / CloudCanvas（原创云）/ CloudIcons（原创矢量）/ CloudControls / Overlays
 app/src/main/assets/audio/  5 个 CC0 OGG（见 ASSET_CREDITS.md）
-app/src/test/.../            135 个测试（app/build/test-results XML 实测 0 失败/错误/跳过）：
-                             123 个 core/state/ui 纯 JVM 单测（core 11 类 102 个，含 codec
-                             数值归一与五个序列的半开边界；state 4 类 14 个，含 46 模拟分钟
-                             固定种子浸泡 SoakSimulationTest 与 JournalControlWiring 跨窗
-                             暂停/继续/CTA 契约；伴侣条相位映射 7 个；相位常量/周期、序列分段
-                             边界、暂停不计、streak、近 7 天聚合、日历档位、JSON 增量字段与恢复、
-                             设置归一化、完成竞态与写队列等），
-                             另 12 个 screenshot Roborazzi/Robolectric 真实 Compose 渲染测试
+app/src/test/.../            163 个测试（app/build/test-results XML 实测 0 失败/错误/跳过）：
+                             145 个 core/state/ui 纯 JVM 单测（序列半开边界、46 模拟分钟
+                             固定种子浸泡 SoakSimulationTest、跨窗暂停/继续/CTA 契约、
+                             streak、近 7 天聚合、日历档位与按日下钻、设置归一化、首启引导
+                             持久化、非医疗声明与双语文案完整性、READY 待机呼吸等），
+                             另 18 个 screenshot Roborazzi/Robolectric 真实 Compose 渲染测试
                              （READY 中英、吸气、睡前序列、深度睡眠 READY、暂停、完成面板、
-                             音景设置、无障碍设置顶部、打卡日历、日历伴侣条控制条、空日历 CTA）
+                             首启三步引导、音景设置、无障碍设置、特大字号、打卡日历与日下钻、
+                             伴侣条、空日历等）
 ```
 
 ## 构建与验证（本机）
