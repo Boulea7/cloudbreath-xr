@@ -3,6 +3,11 @@
 一款面向 **PICO Space Pro（PICO OS 6）与 Vibe Lab / PICO Space Program** 的完全离线
 空间呼吸练习应用（Kotlin + PICO Spatial SDK 6.3.4 Spatial Compose）。
 
+> 路演与评审套件：[docs/ROADSHOW.md](docs/ROADSHOW.md) 提供 0:00–3:00 三分钟分镜表、
+> 头显内 15 步操作手册（每步含评委所见与代码依据，附注视/捏合失败时的手柄与键盘兜底）、
+> 官方评分维度（创新/界面视觉/交互体验/功能设计/完成度/路演）到代码与物料的对照表，
+> 以及 8 个评委问答（含已知局限）。
+
 ## 核心亮点
 
 一朵原创 Canvas 绘制的发光柔白云团悬浮在主窗口中央，按三种经核验的呼吸节律缩放与明暗变化：
