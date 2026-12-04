@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -703,18 +704,19 @@ private fun ConfigPanel(
                 .fillMaxWidth()
                 .weight(1f),
         ) {
+            val configScrollState = rememberScrollState()
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                    .verticalScroll(configScrollState),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
             // Guided sequences: two preset multi-segment programs composed only
             // from the three verified modes. The engine auto-switches rhythm at
             // each cumulative boundary; the stage bottom capsule shows the
             // current segment (序列 i/n · mode). Tapping the selected program
             // again clears the selection and returns to manual configuration.
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 CloudSectionLabel(copy.sectionPrograms, textScale)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -813,6 +815,15 @@ private fun ConfigPanel(
             // rendered as the pinned [CueSoundCompactRow] footer of this panel
             // (always visible at scroll=0); a bottom fade marks this column as
             // scrollable when the soundscape block extends past the viewport.
+            //
+            // The extra fold gap before this last group keeps the scroll edge
+            // inside empty spacing at scroll=0 for every fixture state (zh/en,
+            // shorter Latin card metrics, locked hint, program sequence line),
+            // so no section heading or card is ever half-sliced by the fold /
+            // fade on the store frames. The gap is deliberately generous because
+            // the English card rows are shorter and the program state adds the
+            // sequence caption in the first group.
+            Spacer(Modifier.height(40.dp))
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 CloudSectionLabel(copy.sectionSoundscape, textScale)
                 SoundscapeSegmentedRow(
@@ -927,23 +938,24 @@ private fun ConfigPanel(
 
 /**
  * Soft bottom fade at the lower edge of the config scroll column. The gradient
- * stays transparent for its upper part and ramps to the opaque card-interior
- * milk ([CloudbreathTokens.GlassWindowOpaque], matching the composited
- * [CloudbreathTokens.GlassCard] over the window) over the lower ~20dp, so a
- * row that reaches the viewport edge dissolves into the panel instead of
- * showing a hard-clipped text line. The overlay carries no pointer-input
- * modifier; scroll gestures reach the column beneath.
+ * stays fully transparent through its upper ~60% and ramps to the opaque
+ * card-interior milk ([CloudbreathTokens.GlassWindowOpaque], matching the
+ * composited [CloudbreathTokens.GlassCard] over the window) only over the last
+ * ~11dp, so a row that reaches the viewport edge dissolves into the panel at
+ * the exact clip instead of showing a hard-clipped text line; the ramp is kept
+ * short so a whole heading/card sitting just above the fold stays fully legible.
+ * The overlay carries no pointer-input modifier; scroll gestures pass through.
  */
 @Composable
 private fun ConfigScrollBottomFade(modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(34.dp)
+            .height(22.dp)
             .background(
                 Brush.verticalGradient(
                     0.0f to Color.Transparent,
-                    0.35f to Color.Transparent,
+                    0.6f to Color.Transparent,
                     1.0f to CloudbreathTokens.GlassWindowOpaque,
                 ),
             ),

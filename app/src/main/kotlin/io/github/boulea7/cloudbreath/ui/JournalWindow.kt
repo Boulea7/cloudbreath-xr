@@ -26,6 +26,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -175,13 +177,21 @@ internal fun JournalWindowContent(
             )
         }
 
-        Column(
+        // The scroll column is wrapped in a Box so a short bottom fade can mark
+        // the fold (the journal content is taller than the 980/1040dp window);
+        // the fade only appears while the column can still scroll forward.
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1f)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .weight(1f),
         ) {
+            val journalScrollState = rememberScrollState()
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(journalScrollState),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
             // 1. Title + close -------------------------------------------------
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -439,8 +449,42 @@ internal fun JournalWindowContent(
                     }
                 }
             }
-        }
+            } // scrollable journal column
+
+            // Soft bottom fade over the fold: a partially visible record card
+            // dissolves into the glass instead of being hard-cut mid-card. The
+            // overlay is non-interactive and hidden when all content fits.
+            JournalScrollBottomFade(
+                visible = journalScrollState.maxValue > journalScrollState.value + 1,
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
+        } // scroll box
     }
+}
+
+/**
+ * Bottom edge fade for the journal scroll column. The gradient stays fully
+ * transparent through its upper ~55% and ramps to the opaque window milk
+ * ([CloudbreathTokens.GlassWindowOpaque]) only over the last ~12dp at the
+ * clip edge, so a record card crossing the fold dissolves into the glass
+ * instead of being hard-cut mid-card while a whole line just above the fold
+ * stays legible (same short-ramp philosophy as the stage config fade).
+ */
+@Composable
+private fun JournalScrollBottomFade(visible: Boolean, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(28.dp)
+            .alpha(if (visible) 1f else 0f)
+            .background(
+                Brush.verticalGradient(
+                    0.0f to androidx.compose.ui.graphics.Color.Transparent,
+                    0.55f to androidx.compose.ui.graphics.Color.Transparent,
+                    1.0f to CloudbreathTokens.GlassWindowOpaque,
+                ),
+            ),
+    )
 }
 
 /**
