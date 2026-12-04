@@ -31,9 +31,9 @@ app:
     - 一朵原创 Canvas 柔白云团悬浮主窗口，按 4-7-8（4-7-8 秒）、方块呼吸（4-4-4-4）、共振呼吸（吸 5.5s 呼 5.4s，约 5.5 次/分）三种经单测逐毫秒核验的节律缩放与明暗变化，配相位文字与 44sp 倒计时；另设「睡前放松」（共振 3 分→4-7-8 5 分）与「快速重置」（方块 3 分→4-7-8 3 分）两个无语音练习序列，按半开时间边界自动切换节律并显示「序列 i/n」胶囊
     - 注视云团捏合即可开始/暂停/继续，等价支持手柄扳机与 Space/Enter、数字键 1/2/3、C/S/Esc；3/5/10 分钟计时，暂停不计活跃时间
     - 三套 CC0 空间音景（雨、森林鸟鸣、风）独立开关与音量、可任意混音，另有相位轻柔钟声与完成轻音；全部音频随 APK 分发并在 ASSET_CREDITS.md 逐条登记
-    - 完成自动打卡；独立第二窗口 cloudbreath_journal（默认 760×980dp）提供近 7 天练习趋势柱卡、月历五档强度格、粗对勾与今天标记、连续天数、累计分钟/次数、本月天数与最近记录，与主窗口共享单例状态实时同步
-    - 白色液态玻璃主题令牌化，支持减少透明度实底、三档字号、减少动效、关闭触觉/提示音；所有可点区域 ≥60dp，无黑边、无 emoji 图标；Android 13+ 返回优先级完整
-    - 商店物料含 5 张 2560×1440 真实 Compose 详情图：呼吸舞台、音景混音、打卡日历（含近 7 天趋势）、完成闭环面板、无障碍设置顶部
+    - 完成自动打卡；独立第二窗口 cloudbreath_journal（默认 760×980dp）含近 7 天趋势柱、五档月历粗对勾与今天标记、连续天数/累计分钟/次数/本月打卡与最近记录，与主窗口共享单例状态实时同步；窗口顶部「实时呼吸伴侣条」与主窗口共用同一控制器状态，镜像吸/停/呼相位、剩余秒数与相位进度（脉冲云点），无会话时隐藏
+    - 白色液态玻璃主题令牌化，支持减少透明度实底、三档字号、减少动效、关闭触觉/提示音；1120×680 首屏提示音开关与音量为配置面板底部固定紧凑行，scroll=0 可见，滚动区带底部淡入；所有可点区域 ≥60dp，无黑边、无 emoji 图标；Android 13+ 返回优先级完整
+    - 商店物料含 6 张 2560×1440 真实 Compose 详情图：呼吸舞台、音景混音、打卡日历、日历实时呼吸伴侣条、完成闭环面板、无障碍设置顶部
     - 打卡数据以 org.json 原子写存于应用私有目录，含 .bak 备份与损坏隔离恢复；设置与统计杀进程重启保留
   # CLI yaml 路线：数组去重后必须恰好 1 个官方预设键（见 docs/VIBELAB_RULES.md §4.4）。
   # 网页表单路线可多选最多 10 个标签（字典大类 + 每个 <=10 字符的自定义标签）。
@@ -48,14 +48,15 @@ app:
     - store/detail-3.jpg          # 打卡日历第二窗口 · 近 7 天趋势与连续天数
     - store/detail-4.jpg          # 完成面板闭环（真实 Compose 渲染：本次文案+连续天数/累计分钟/本月打卡+再来一次/查看日历）
     - store/detail-5.jpg          # 设置顶部无障碍（中英切换、三档字号、减少透明度、减少动效，真实渲染）
+    - store/detail-6.jpg          # 打卡日历第二窗口 · 顶部实时呼吸伴侣条（吸气/秒数/相位进度，共享控制器状态）
   videos: []                      # 选填，最多 3 个 {file, cover}，MP4 1080p/1440p <=500 MiB
 
 version:
   name: "0.1.0"                   # 1-50 字符，用户可见的版本名
   notes: |
-    云息 Cloudbreath 首个参赛实现：主窗口呼吸舞台（原创 Canvas 柔白云团、4-7-8 / 方块 / 共振三种逐毫秒核验节律、相位文字与倒计时、3/5/10 分钟计时、暂停/继续/结束确认、完成面板与自动打卡）；新增无语音「练习序列」：睡前放松（共振 3 分→4-7-8 5 分）与快速重置（方块 3 分→4-7-8 3 分），半开分段边界自动切换节律、舞台显示「序列 i/n」胶囊，CheckIn 增量可选 programId（schemaVersion 仍为 1，旧 journal 兼容）。独立 cloudbreath_journal 第二窗口（760×980dp）新增近 7 天趋势柱卡并压缩布局，使完整六周日历、粗对勾与最近记录首屏可见，顺带修正日历对勾语义与禁用下月箭头对比度；设置 Subwindow（中英切换、减少透明度、三档字号、减少动效、触觉、提示音、三通道 CC0 音景混音与音量、清空数据、关于）；Android 13+ 返回优先级与 Space/1/2/3/C/S/Esc 键盘等价路径；商店含 10 张真实 Compose 截图与 5 张详情图（新增 detail-4 完成闭环、detail-5 无障碍设置，云底阴影改为羽化软椭圆）。全量 117 个测试全绿（app/build/test-results/testDebugUnitTest XML 实测 0 失败/错误/跳过：107 个 core/state 纯 JVM 单测 + 10 个 Roborazzi/Robolectric 截图测试），spatial-lint strict 0 问题。
+    云息 Cloudbreath 首个参赛实现：主窗口呼吸舞台（原创 Canvas 柔白云团、4-7-8 / 方块 / 共振三种逐毫秒核验节律、相位文字与倒计时、3/5/10 分钟计时、暂停/继续/结束确认、完成面板与自动打卡）；无语音「练习序列」：睡前放松（共振 3 分→4-7-8 5 分）与快速重置（方块 3 分→4-7-8 3 分），半开分段边界自动切换节律并显示「序列 i/n」胶囊，CheckIn 携带 programId（schemaVersion 仍为 1，旧 journal 兼容）。独立 cloudbreath_journal 第二窗口（760×980dp）含近 7 天趋势柱卡、六周日历五档强度格、粗对勾与最近记录；新增顶部 slim「实时呼吸伴侣条」，与主窗口共享 CloudbreathController 状态，镜像吸/停/呼相位、剩余秒数与相位进度（含 7 个相位映射单测），无会话时隐藏。主窗口 1120×680 首屏版式重排：提示音开关与音量合并为配置面板底部固定紧凑行，scroll=0 即可见，滚动区加 subtle 底部淡入。设置 Subwindow（中英切换、减少透明度、三档字号、减少动效、触觉、提示音、三通道 CC0 音景混音与音量、清空数据、关于）；Android 13+ 返回优先级与 Space/1/2/3/C/S/Esc 键盘等价路径；商店含 11 张真实 Compose 截图与 6 张详情图（新增 detail-6 日历伴侣条）。全量 125 个测试全绿（114 纯 JVM + 11 Roborazzi/Robolectric 截图，XML 实测 0 失败/错误/跳过），spatial-lint strict 0 问题。
   # contact_email: you@example.com   # 可选，合法邮箱，UTF-8 <=155 字节
-  review_notes: "评审路径（均可复现）：首屏主窗口左侧「练习序列」组点选「睡前放松」（共振 3 分→4-7-8 5 分）或「快速重置」（方块 3 分→4-7-8 3 分），也可直接选三种节律卡与 3/5/10 分钟；注视云团捏合或按 Space 开始，云随相位缩放、44sp 倒计时，序列在 180 秒边界自动换节律并显示「序列 2/2 · 4-7-8 呼吸」胶囊；可暂停冻结/继续；结束确认或自然完成弹出完成面板（连续天数/累计分钟/本月打卡，「再来一次」重放同一序列）；打开 cloudbreath_journal 第二窗口查看近 7 天趋势柱、六周日历粗对勾与强度格、四指标和最近记录实时同步；设置 Subwindow 顶部可验中英切换、三档字号、减少透明度实底与减少动效。复现命令：JAVA_HOME=$HOME/.local/share/mise/installs/java/temurin-21 ANDROID_HOME=$HOME/Library/Android/sdk ./gradlew --offline testDebugUnitTest（117 测试全绿）与 ./gradlew --offline :app:recordStoreScreens（10 张真实截图）；.venv/bin/python tools/make_poster.py 重生成 detail-1..5；.venv/bin/python -I tools/vibelab_check.py 汇总 PASS。"
+  review_notes: "评审路径（均可复现）：首屏主窗口默认 1120×680：左侧配置面板底部固定紧凑行即「提示音」开关+音量（scroll=0 可见，滚动区有底部淡入）；「练习序列」组点选「睡前放松」（共振 3 分→4-7-8 5 分）或「快速重置」（方块 3 分→4-7-8 3 分），也可直接选三种节律卡与 3/5/10 分钟；注视云团捏合或按 Space 开始，云随相位缩放、44sp 倒计时，序列在 180 秒边界自动换节律并显示「序列 2/2 · 4-7-8 呼吸」胶囊；可暂停冻结/继续；结束确认或自然完成弹出完成面板（连续天数/累计分钟/本月打卡，「再来一次」重放同一序列）；点顶部「打卡日历」或按 C 打开 cloudbreath_journal 第二窗口：顶部 slim 实时呼吸伴侣条与主窗口共享同一控制器状态，镜像吸/停/呼、剩余秒数与相位进度（暂停冻结、会话结束隐藏），下方近 7 天趋势柱、六周日历粗对勾与强度格、四指标和最近记录实时同步；设置 Subwindow（S 或齿轮）可验中英切换、三档字号、减少透明度实底与减少动效。3 分钟路演分镜、头显操作手册与手柄/键盘兜底见 docs/ROADSHOW.md。复现命令：JAVA_HOME=$HOME/.local/share/mise/installs/java/temurin-21 ANDROID_HOME=$HOME/Library/Android/sdk ./gradlew --offline testDebugUnitTest（125 测试全绿）与 ./gradlew --offline :app:recordStoreScreens（11 张真实截图）；.venv/bin/python tools/make_poster.py 重生成 detail-1..6；python3 -I /Users/ln/Developer/Personal/vibelab-starter/tools/vibelab_check.py 仓库路径 汇总 0 FAIL。"
 
 build:
   # 改成你自己的 GitHub 仓库 URL（正则见 rules JSON）。

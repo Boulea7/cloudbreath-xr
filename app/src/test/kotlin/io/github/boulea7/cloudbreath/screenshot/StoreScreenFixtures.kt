@@ -38,7 +38,9 @@ import java.time.ZoneId
  *    scrolled settings panel shows Rain / Forest birds / Wind with volumes;
  *  - [journalController] runs 22 real sessions across 12 consecutive days
  *    ending today, so the calendar shows a 12-day streak and all five
- *    intensity tiers plus recent records.
+ *    intensity tiers plus recent records;
+ *  - [journalCompanionController] seeds the same journal and then parks a
+ *    live 4-7-8 inhale so the journal companion bar mirrors 吸气 / 2 秒;
  */
 object StoreScreenFixtures {
 
@@ -154,14 +156,77 @@ object StoreScreenFixtures {
     fun journalController(): CloudbreathController {
         val today = LocalDate.now(zone)
         val clock = MutableClock(epochAt(today.minusDays((STREAK_DAYS - 1).toLong()), 19, 0))
-        val repo = JournalRepository(store = null)
-        val controller = CloudbreathController(
+        val controller = newJournalController(clock)
+        seedTwelveDayJournal(controller, clock)
+
+        val view = controller.journalView
+        check(view.checkIns.size == TOTAL_SESSIONS) {
+            "expected $TOTAL_SESSIONS seeded check-ins, got ${view.checkIns.size}"
+        }
+        check(view.stats?.streak == STREAK_DAYS) {
+            "expected streak $STREAK_DAYS, got ${view.stats?.streak}"
+        }
+        return controller
+    }
+
+    /**
+     * The same 12-day / 22-session journal as [journalController], followed by
+     * a fresh real RUNNING 4-7-8 session parked 2.8 s into the 4 s inhale
+     * (label 吸气, countdown 2, phase progress 0.7). The journal window's
+     * companion strip reads this controller's live [CloudbreathController.frame]
+     * — the exact same state source the main stage renders — while the
+     * calendar keeps the full streak / trend / six-week grid.
+     */
+    fun journalCompanionController(): CloudbreathController {
+        val today = LocalDate.now(zone)
+        val clock = MutableClock(epochAt(today.minusDays((STREAK_DAYS - 1).toLong()), 19, 0))
+        val controller = newJournalController(clock)
+        seedTwelveDayJournal(controller, clock)
+        check(controller.journalView.checkIns.size == TOTAL_SESSIONS) {
+            "companion fixture expected $TOTAL_SESSIONS seeded check-ins"
+        }
+
+        // The seeding loop ends at today 19:05:00.250 after the last
+        // natural completion; start the companion session from that clock.
+        val companionStartMs = clock.now
+        controller.updateSettings {
+            it.copy(
+                lastMode = BreathMode.FOUR_SEVEN_EIGHT,
+                lastDurationMinutes = 5,
+            )
+        }
+        controller.startSession()
+        clock.now = companionStartMs + INHALE_ELAPSED_MS
+        controller.pump()
+
+        check(controller.sessionStatus == SessionStatus.RUNNING) {
+            "companion fixture session must be RUNNING, was ${controller.sessionStatus}"
+        }
+        check(controller.frame?.phase == Phase.INHALE) {
+            "companion fixture frame must be INHALE, was ${controller.frame?.phase}"
+        }
+        check(controller.frame?.phaseCountdownSeconds == 2) {
+            "companion fixture inhale countdown must be 2, was ${controller.frame?.phaseCountdownSeconds}"
+        }
+        return controller
+    }
+
+    /** In-memory repository + synchronous main poster, shared by journal fixtures. */
+    private fun newJournalController(clock: MutableClock): CloudbreathController =
+        CloudbreathController(
             injectedClock = clock,
-            testRepository = repo,
+            testRepository = JournalRepository(store = null),
             // Run main-thread posts synchronously (the journal snapshot publish).
             testMainPoster = { runnable -> runnable.run() },
         )
 
+    /**
+     * Runs [DAY_PLANS] as real completed sessions through [controller],
+     * advancing [clock] deterministically. Shared by the plain calendar shot
+     * and the companion-bar shot so both show identical journal data.
+     */
+    private fun seedTwelveDayJournal(controller: CloudbreathController, clock: MutableClock) {
+        val today = LocalDate.now(zone)
         var sessionOrdinal = 0
         DAY_PLANS.forEachIndexed { dayIndex, plannedMinutesList ->
             val dayOffset = (STREAK_DAYS - 1 - dayIndex).toLong()
@@ -184,15 +249,6 @@ object StoreScreenFixtures {
                 sessionOrdinal += 1
             }
         }
-
-        val view = controller.journalView
-        check(view.checkIns.size == TOTAL_SESSIONS) {
-            "expected $TOTAL_SESSIONS seeded check-ins, got ${view.checkIns.size}"
-        }
-        check(view.stats?.streak == STREAK_DAYS) {
-            "expected streak $STREAK_DAYS, got ${view.stats?.streak}"
-        }
-        return controller
     }
 
     /**

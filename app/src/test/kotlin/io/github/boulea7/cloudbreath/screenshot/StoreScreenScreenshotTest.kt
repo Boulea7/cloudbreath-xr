@@ -50,12 +50,17 @@ import java.io.FileInputStream
  *   real-journal-calendar-zh.png     760x980dp second window with 12
  *                                    consecutive check-in days / 22 sessions,
  *                                    near-7-day trend card and bold checks
+ *   real-journal-companion-zh.png    760x1040dp (resized journal container)
+ *                                    with the slim top 实时呼吸伴侣条 mirroring
+ *                                    a live 4-7-8 INHALE (吸气 + 2 秒 + phase
+ *                                    bar + pulse cloud dot) from the shared
+ *                                    controller; calendar + first record whole
  *   real-journal-empty-zh.png        same journal window with no sessions
  *                                    (empty trend placeholders, empty month
  *                                    calendar, empty recent-state copy)
  *   real-stage-ready-en.png          main stage in English locale
  *
- * Ten @Test renders in total. The Spatial SDK panel/scene hosts
+ * Eleven @Test renders in total. The Spatial SDK panel/scene hosts
  * (`DefaultWindowContainer` / `WindowContainer`, the `Subwindow` wrapper,
  * `Augment` ornament, navigator / haptic / audio CompositionLocals and the
  * frame pump) are intentionally not rendered: the tests target the extracted
@@ -104,6 +109,13 @@ class StoreScreenScreenshotTest {
     fun realJournalCalendarWithStreakChinese() {
         val controller = StoreScreenFixtures.journalController()
         captureStorePng("real-journal-calendar-zh.png") { JournalCaptureHost(controller) }
+    }
+
+    @Test
+    @Config(qualifiers = JOURNAL_COMPANION_QUALIFIERS, application = Application::class)
+    fun realJournalCompanionDuringSessionChinese() {
+        val controller = StoreScreenFixtures.journalCompanionController()
+        captureStorePng("real-journal-companion-zh.png") { JournalCaptureHost(controller) }
     }
 
     @Test
@@ -289,6 +301,10 @@ class StoreScreenScreenshotTest {
         private const val STAGE_QUALIFIERS = "w1120dp-h680dp-xhdpi"
         private const val SETTINGS_QUALIFIERS = "w360dp-h680dp-xhdpi"
         private const val JOURNAL_QUALIFIERS = "w760dp-h980dp-xhdpi"
+        // The companion shot adds the fixed top strip; the journal container
+        // is resizeType=Automatic, so a 1040dp-tall frame keeps the strip,
+        // full six-week calendar and one complete recent row unclipped.
+        private const val JOURNAL_COMPANION_QUALIFIERS = "w760dp-h1040dp-xhdpi"
 
         // Scroll the settings column (~620dp of language/text/toggle/cue rows)
         // down to the 音景混音 section; px at xhdpi density 2.0. Tuned against

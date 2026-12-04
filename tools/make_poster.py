@@ -14,6 +14,9 @@ StoreScreenScreenshotTest.kt``):
                                                CC0 soundscape mixer (detail-2)
   store/screens/real-journal-calendar-zh.png   check-in journal calendar
                                                second window (detail-3)
+  store/screens/real-journal-companion-zh.png  journal window with the live
+                                               breath-companion bar during a
+                                               session (detail-6)
   store/screens/real-completion-zh.png         completion panel after real
                                                sessions (detail-4, wide)
   store/screens/real-settings-top-zh.png       Settings top: locale / text
@@ -38,12 +41,13 @@ Outputs (all exact pixel sizes, JPEG <= 5 MiB):
   store/detail-3.jpg                check-in journal calendar (2560x1440)
   store/detail-4.jpg                completion loop panel (2560x1440, wide)
   store/detail-5.jpg                accessibility settings top (2560x1440, side)
+  store/detail-6.jpg                journal companion bar + calendar (side)
   store/square-poster-1024.jpg      Space Program square poster with the icon
 
 ``--screenshot PATH`` overrides the stage image used for the poster and
 detail-1 (e.g. a future real-headset capture); ``--stage/--settings/
---journal/--completion/--settings-top`` override the five detail images
-independently.
+--journal/--companion/--completion/--settings-top`` override the six
+detail images independently.
 
 Requirements: Pillow. Install into the project virtualenv:
 ``python3 -m venv .venv && .venv/bin/pip install pillow``.
@@ -391,6 +395,15 @@ DETAIL5_BULLETS = [
     "所有可点区域 ≥60dp，对勾与颜色双通道表达状态",
 ]
 
+DETAIL6_CAPTION_ZH = "多窗口呼吸伴侣 · 日历窗实时镜像当前相位"
+DETAIL6_CAPTION_EN = "Multi-window breath companion · live phase in the journal"
+DETAIL6_BULLETS = [
+    "打卡日历第二窗口顶部新增 slim 呼吸伴侣条：吸 / 停 / 呼相位、剩余秒数与相位进度",
+    "与主窗口共用同一个 CloudbreathController 状态源，主窗口帧泵驱动，两窗实时一致",
+    "练习未运行时伴侣条自动隐藏；暂停时云点停脉冲并显示已暂停",
+    "无需任何新权限：纯 Compose 状态共享，不新增网络或传感器访问",
+]
+
 
 # --------------------------------------------------------------------------- #
 # Compositions
@@ -629,6 +642,8 @@ def main(argv: list[str] | None = None) -> int:
                         help="Settings/soundscape screenshot (default: store/screens/real-settings-soundscape-zh.png)")
     parser.add_argument("--journal", type=Path, default=None,
                         help="Journal calendar screenshot (default: store/screens/real-journal-calendar-zh.png)")
+    parser.add_argument("--companion", type=Path, default=None,
+                        help="Journal companion-bar screenshot (default: store/screens/real-journal-companion-zh.png)")
     parser.add_argument("--completion", type=Path, default=None,
                         help="Completion panel screenshot (default: store/screens/real-completion-zh.png)")
     parser.add_argument("--settings-top", type=Path, default=None,
@@ -652,12 +667,14 @@ def main(argv: list[str] | None = None) -> int:
     stage_path = (args.screenshot or args.stage or (screens_dir / "real-stage-inhale-zh.png")).resolve()
     settings_path = (args.settings or (screens_dir / "real-settings-soundscape-zh.png")).resolve()
     journal_path = (args.journal or (screens_dir / "real-journal-calendar-zh.png")).resolve()
+    companion_path = (args.companion or (screens_dir / "real-journal-companion-zh.png")).resolve()
     completion_path = (args.completion or (screens_dir / "real-completion-zh.png")).resolve()
     settings_top_path = (args.settings_top or (screens_dir / "real-settings-top-zh.png")).resolve()
 
     stage = load_shot(stage_path, "stage")
     settings = load_shot(settings_path, "settings")
     journal = load_shot(journal_path, "journal")
+    companion = load_shot(companion_path, "companion")
     completion = load_shot(completion_path, "completion")
     settings_top = load_shot(settings_top_path, "settings-top")
 
@@ -678,6 +695,10 @@ def main(argv: list[str] | None = None) -> int:
         settings_top, font_path, DETAIL5_CAPTION_ZH, DETAIL5_CAPTION_EN,
         DETAIL5_BULLETS, frame_side="right",
     )
+    detail6 = make_detail_side(
+        companion, font_path, DETAIL6_CAPTION_ZH, DETAIL6_CAPTION_EN,
+        DETAIL6_BULLETS, frame_side="right",
+    )
 
     icon = None
     for candidate in (root / "store/icon-1024.jpg",
@@ -695,6 +716,7 @@ def main(argv: list[str] | None = None) -> int:
         (detail3, out_dir / "detail-3.jpg", (W, H)),
         (detail4, out_dir / "detail-4.jpg", (W, H)),
         (detail5, out_dir / "detail-5.jpg", (W, H)),
+        (detail6, out_dir / "detail-6.jpg", (W, H)),
         (square, out_dir / "square-poster-1024.jpg", (SQUARE, SQUARE)),
     ]
     ok = True

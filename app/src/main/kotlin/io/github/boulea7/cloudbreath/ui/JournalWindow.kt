@@ -132,6 +132,10 @@ internal fun JournalWindowContent(
     }
     val stats = view.stats
 
+    // Same shared controller state the main window's cloud stage reads: the
+    // strip is null outside RUNNING/PAUSED, so it is hidden when no session runs.
+    val companion = BreathCompanionMapper.snapshot(controller.sessionStatus, controller.frame)
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -160,9 +164,21 @@ internal fun JournalWindowContent(
             .padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(CloudbreathTokens.GapMin),
     ) {
+        // 0. Live breath companion strip (multi-window shared phase) ----------
+        companion?.let { snapshot ->
+            BreathCompanionBar(
+                snapshot = snapshot,
+                copy = copy,
+                textScale = ts,
+                opaque = opaque,
+                reduceMotion = controller.settings.reduceMotion,
+            )
+        }
+
         Column(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
+                .weight(1f)
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {

@@ -16,7 +16,7 @@ images no longer contain script-drawn mock UI.
 | --- | --- | --- |
 | `icon-1024.jpg` | 1024×1024 JPG, ≤ 4 MiB, sRGB, no EXIF | Vibe Lab app icon (optional in the form) |
 | `poster-2560x1440.jpg` | 2560×1440 (16:9) JPG, ≤ 5 MiB | Wide poster, **required** |
-| `detail-1.jpg` … `detail-5.jpg` | 2560×1440 JPG/PNG, ≤ 5 MiB each, 1–7 images | Detail screenshots, **required** (five real-screen composites: stage / soundscape / journal / completion loop / accessibility settings) |
+| `detail-1.jpg` … `detail-6.jpg` | 2560×1440 JPG/PNG, ≤ 5 MiB each, 1–7 images | Detail screenshots, **required** (six real-screen composites: stage / soundscape / journal / journal companion bar / completion loop / accessibility settings) |
 | `square-poster-1024.jpg` | 1024×1024 JPG, ≤ 5 MiB | Space Program contest square poster |
 
 The in-package launcher assets are not in this folder: `../app/src/main/res/`
@@ -80,6 +80,7 @@ required circle background.
 #   detail-3.jpg           <- real-journal-calendar-zh.png (calendar + trend + bullets)
 #   detail-4.jpg           <- real-completion-zh.png (completion panel, wide frame)
 #   detail-5.jpg           <- real-settings-top-zh.png (accessibility top + bullets)
+#   detail-6.jpg           <- real-journal-companion-zh.png (live companion bar + calendar)
 #   square-poster-1024.jpg <- store/icon-1024.jpg + 云息 / Cloudbreath
 .venv/bin/python tools/make_poster.py
 ```
@@ -96,6 +97,7 @@ frames, so the whole screen stays visible):
   --stage store/screens/real-stage-ready-zh.png \
   --settings store/screens/real-settings-soundscape-zh.png \
   --journal store/screens/real-journal-calendar-zh.png \
+  --companion store/screens/real-journal-companion-zh.png \
   --title "云息" --title-en "Cloudbreath"
 ```
 
@@ -106,7 +108,7 @@ and checked for exact pixel dimensions.
 
 ## Regenerate the JVM-rendered real Compose screens (`store/screens/`)
 
-The ten `store/screens/real-*.png` images are **real Compose UI rendered on
+The eleven `store/screens/real-*.png` images are **real Compose UI rendered on
 the JVM**, not mock artwork and not hierarchy diagrams. The screenshot tests
 live in `../app/src/test/kotlin/io/github/boulea7/cloudbreath/screenshot/`
 (`StoreScreenScreenshotTest` + `StoreScreenFixtures`) and use:
@@ -134,8 +136,10 @@ and CTA), `CompletionPanel` (the real completion modal over the stage),
 `SettingsSubwindowContent` (the 360dp-wide right Subwindow, either scrolled
 to the three-channel soundscape mix or at the accessibility top) and
 `JournalWindowContent` (the independent `cloudbreath_journal` 760x980dp
-window with the near-7-day trend card, compact 50dp calendar cells and a
-150dp recent-records list). The Spatial-only hosts (`DefaultWindowContainer` / `WindowContainer`,
+window with the fixed top live companion bar, the near-7-day trend card,
+compact 50dp calendar cells and a 150dp recent-records list; the companion
+shot uses a 760x1040dp resized frame so the strip, full calendar and one
+complete record all stay visible). The Spatial-only hosts (`DefaultWindowContainer` / `WindowContainer`,
 the `Subwindow` wrapper, the `Augment` status pill ornament,
 `LocalSpatialNavigator` / haptic / audio CompositionLocals and the frame pump)
 are not rendered; the production call sites and behavior are unchanged and the
@@ -148,9 +152,12 @@ a mid-inhale 4-7-8 session, the bedtime sequence at segment 2/2, a paused
 frame, the natural-completion panel after three real sessions (3-day streak /
 13 minutes / 3 month days on the fixed 2026-12-04 machine date), the
 accessibility settings top (opaque glass + Large text + reduced motion), an
-empty journal, and the journal fixture running 22 real sessions across 12
+empty journal, the journal fixture running 22 real sessions across 12
 consecutive days ending today (metrics 12 streak / 137 minutes /
-22 sessions / 4 December days), spanning calendar intensity tiers 1–4.
+22 sessions / 4 December days), spanning calendar intensity tiers 1–4, and
+the same journal plus a live 4-7-8 inhale for the companion-bar frame. The
+phase→吸/停/呼 mapping is additionally covered by
+`app/src/test/kotlin/.../ui/BreathCompanionMappingTest.kt` (7 pure JVM tests).
 
 ```sh
 # First resolution needs the network once (the versions are already in the
@@ -160,21 +167,21 @@ JAVA_HOME=$HOME/.local/share/mise/installs/java/temurin-21 \
 ANDROID_HOME=$HOME/Library/Android/sdk \
   ./gradlew --no-daemon :app:recordStoreScreens
 
-# Equivalent full verification (also runs the 107 pure-JVM core/state tests
-# plus the 10 screenshot tests = 117 tests); screenshot PNGs then land under
-# app/build/store-screens/ instead of the tracked store/screens/.
+# Equivalent full verification (also runs the 114 pure-JVM core/state/ui
+# tests plus the 11 screenshot tests = 125 tests); screenshot PNGs then land
+# under app/build/store-screens/ instead of the tracked store/screens/.
 JAVA_HOME=$HOME/.local/share/mise/installs/java/temurin-21 \
 ANDROID_HOME=$HOME/Library/Android/sdk \
   ./gradlew --offline assembleDebug testDebugUnitTest
 ```
 
 The committed renders (xhdpi density 2.0, so dp panel sizes map to 2× pixels;
-all ten are regenerated by `:app:recordStoreScreens` and the unchanged
-journal/settings-mix renders stay byte-identical across re-runs):
+all eleven are regenerated by `:app:recordStoreScreens` and the unchanged
+journal/settings renders stay byte-identical across re-runs):
 
 | File | Size (px) | Panel size from code | Screen |
 | --- | --- | --- | --- |
-| `store/screens/real-stage-ready-zh.png` | 2240×1360 | 1120×680dp (`AndroidManifest` `pico.spatial.windowcontainer.defaultsize=1120x680`; `CloudbreathTokens.MainWindowWidth/Height`) | Breathing main stage, first-launch READY, Chinese defaults (Resonant mode, Rain 40%); top config group 练习序列 with 睡前放松 / 快速重置 chips; cloud base uses the feathered radial soft shadow |
+| `store/screens/real-stage-ready-zh.png` | 2240×1360 | 1120×680dp (`AndroidManifest` `pico.spatial.windowcontainer.defaultsize=1120x680`; `CloudbreathTokens.MainWindowWidth/Height`) | Breathing main stage, first-launch READY, Chinese defaults (Resonant mode, Rain 40%); top config group 练习序列 with 睡前放松 / 快速重置 chips; the 提示音 switch + cue volume share one compact glass row pinned as the ConfigPanel footer (visible at scroll=0), with a subtle bottom fade on the scroll column; cloud base uses the feathered radial soft shadow |
 | `store/screens/real-stage-inhale-zh.png` | 2240×1360 | 1120×680dp | Same stage driven 2.8 s into the 4-7-8 inhale: 吸气 + countdown 2, expanded cloud, locked config, 剩余 04:58, 暂停/结束 |
 | `store/screens/real-stage-program-zh.png` | 2240×1360 | 1120×680dp | Bedtime sequence at 182.8 s (past the 180 s boundary): selected blue 睡前放松 card with 8 分钟 and the sequence line 共振 3 分钟 → 4-7-8 5 分钟; stage capsule 序列 2/2 · 4-7-8 呼吸; 吸气 + countdown 2; cloud expanded |
 | `store/screens/real-stage-paused-zh.png` | 2240×1360 | 1120×680dp | The same mid-inhale 4-7-8 frame frozen by pause: 已暂停 badge over the cloud, frozen 吸气 / 2 and 捏合云团继续 hint, primary CTA becomes 继续 |
@@ -183,6 +190,7 @@ journal/settings-mix renders stay byte-identical across re-runs):
 | `store/screens/real-settings-soundscape-zh.png` | 720×1360 | 360×680dp (`CloudbreathTokens.SubwindowWidth=360`, `heightIn(max=680)`) | Settings Subwindow scrolled to 音景混音: Rain 45% / Forest birds 60% / Wind 35% with toggles and sliders |
 | `store/screens/real-settings-top-zh.png` | 720×1360 | 360×680dp | Settings top in the accessibility state: 标题/关闭, 语言 with 简体中文 selected, 减少透明度 on (opaque solid glass), 字号 大 selected among 标准/大/特大, 减少动效 on, plus 触觉反馈 / 相位提示音 |
 | `store/screens/real-journal-calendar-zh.png` | 1520×1960 | 760×980dp (`Main.kt` `WindowContainerSize(760, 980)`; `CloudbreathTokens.JournalWidth/Height`; qualifier `w760dp-h980dp-xhdpi`) | Check-in journal second window: 12-day streak, 137 minutes, 22 sessions, 4 month days; near-7-day trend card (7 bars, today brand blue, date-aligned weekday labels), full six-week grid with bold `CheckBold` ticks / five tiers / today ring, legible disabled next-month arrow, and the first complete recent-record row in the first screen |
+| `store/screens/real-journal-companion-zh.png` | 1520×2080 | 760×1040dp (same `cloudbreath_journal` container, resized via `ContainerResizeType.Automatic`; qualifier `w760dp-h1040dp-xhdpi`) | Same 12-day journal fixture plus a live 4-7-8 session parked 2.8 s into inhale: the fixed top 实时呼吸伴侣条 shows the pulsing cloud mark, 吸气, 2 秒 and the 70% phase-progress bar from the shared `CloudbreathController.frame`; the taller frame keeps the full calendar and one complete recent record unclipped (detail-6 source) |
 | `store/screens/real-journal-empty-zh.png` | 1520×1960 | 760×980dp | Fresh controller with no sessions: four zero metrics, seven 3dp HairlineStrong trend placeholders with weekday labels, empty current-month grid with today ring and muted disabled next arrow, and the centered empty-state copy 完成第一次练习后，这里会出现打卡记录 |
 
 The cloud's base shadow was reworked from a hard-edged `drawOval` "tray" into a `scale(scaleY = 0.32f)`-squashed radial gradient that fades to transparent at every edge (`ui/CloudCanvas.kt` step 5); all cloud-bearing renders (ready/inhaled/program/paused/completion/en) were re-recorded with the softer shadow.
@@ -193,30 +201,35 @@ The cloud's base shadow was reworked from a hard-edged `drawOval` "tray" into a 
 `real-journal-calendar-zh.png` feeds `detail-3.jpg` (side layout, frame left),
 `real-completion-zh.png` feeds `detail-4.jpg` (wide caption-band layout),
 `real-settings-top-zh.png` feeds `detail-5.jpg` (side layout, frame right with
-the accessibility bullets); the square poster uses the generated
-`icon-1024.jpg`. Any render can be swapped via
-`--stage` / `--settings` / `--journal` / `--completion` / `--settings-top`
-or `--screenshot` (the latter overrides the stage for the poster and
-detail-1); `--out-dir` may point outside the repo root (the final path log
-falls back to the absolute path). The wiring follows the
-lamp-letters-xr pilot (`tools/make_poster.py` reading `store/screens/real-*.png`).
+the accessibility bullets), and `real-journal-companion-zh.png` feeds
+`detail-6.jpg` (side layout, frame right with the multi-window companion
+bullets); the square poster uses the generated `icon-1024.jpg`. Any render
+can be swapped via `--stage` / `--settings` / `--journal` / `--companion` /
+`--completion` / `--settings-top` or `--screenshot` (the latter overrides the
+stage for the poster and detail-1); `--out-dir` may point outside the repo
+root (the final path log falls back to the absolute path). The wiring follows
+the lamp-letters-xr pilot (`tools/make_poster.py` reading `store/screens/real-*.png`).
 
 ## Before submission
 
-1. The committed `poster-2560x1440.jpg`, `detail-1.jpg` … `detail-5.jpg` and
+1. The committed `poster-2560x1440.jpg`, `detail-1.jpg` … `detail-6.jpg` and
    `square-poster-1024.jpg` are composites of the JVM-rendered real screens in
    `store/screens/real-*.png` (see the regeneration sections above), not
    script-drawn mocks. `detail-4.jpg` is the real completion-panel render
-   (`real-completion-zh.png`, `make_detail_wide`) and `detail-5.jpg` is the
-   real accessibility settings top (`real-settings-top-zh.png`,
-   `make_detail_side` with the four accessibility bullets); both are listed in
-   `vibelab.yaml` (1–7 detail images allowed). When a PICO Space Pro is
-   available, optionally replace the sources with real headset captures at
-   2560×1440 (pass them via `--screenshot` / `--stage` / `--settings` /
-   `--journal` / `--completion` / `--settings-top`) and re-run the pipeline;
-   the recommended narrative order is hook frame → core breathing flow
-   (cloud + phase + countdown + sequence switch) → soundscape / settings
-   accessibility → check-in journal (trend + calendar) → completion panel.
+   (`real-completion-zh.png`, `make_detail_wide`), `detail-5.jpg` is the real
+   accessibility settings top (`real-settings-top-zh.png`,
+   `make_detail_side` with the four accessibility bullets) and `detail-6.jpg`
+   is the real journal window with the live companion bar
+   (`real-journal-companion-zh.png`, `make_detail_side` with the four
+   multi-window bullets); all six are listed in `vibelab.yaml` (1–7 detail
+   images allowed). When a PICO Space Pro is available, optionally replace the
+   sources with real headset captures at 2560×1440 (pass them via
+   `--screenshot` / `--stage` / `--settings` / `--journal` / `--companion` /
+   `--completion` / `--settings-top`) and re-run the pipeline; the recommended
+   narrative order is hook frame → core breathing flow (cloud + phase +
+   countdown + sequence switch + above-the-fold cue row) → soundscape /
+   settings accessibility → check-in journal (trend + calendar) → live
+   companion bar across windows → completion panel.
 2. Re-run the cloud source / icon / poster scripts after changing the brand
    accent or name.
 3. Run `python3 -I tools/vibelab_check.py` from the repo root to validate the

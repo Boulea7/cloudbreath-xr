@@ -91,6 +91,9 @@ data class CloudbreathCopy(
     // Journal window
     val journalTitle: String,
     val journalClose: String,
+    /** Slim live breath-companion strip at the top of the journal window. */
+    val companionSeconds: (Int) -> String,
+    val companionA11y: (String, Int) -> String,
     val monthTitle: (Int, Int) -> String,
     val monthPrev: String,
     val monthNext: String,
@@ -224,6 +227,8 @@ object CloudbreathStrings {
         backToReady = "返回",
         journalTitle = "打卡日历",
         journalClose = "关闭",
+        companionSeconds = { seconds -> "$seconds 秒" },
+        companionA11y = { phase, seconds -> "实时呼吸伴侣：当前$phase，本阶段剩余 $seconds 秒" },
         monthTitle = { year, month -> "${year} 年 ${month} 月" },
         monthPrev = "上一个月",
         monthNext = "下一个月",
@@ -361,6 +366,8 @@ object CloudbreathStrings {
         backToReady = "Done",
         journalTitle = "Check-in journal",
         journalClose = "Close",
+        companionSeconds = { seconds -> "${seconds}s" },
+        companionA11y = { phase, seconds -> "Live breath companion: $phase, $seconds seconds left in this phase" },
         monthTitle = { year, month -> "${MONTH_NAMES_EN[month - 1]} $year" },
         monthPrev = "Previous month",
         monthNext = "Next month",
