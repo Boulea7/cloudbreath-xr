@@ -43,6 +43,11 @@ fun FirstRunOnboardingCard(
     onPrimary: () -> Unit,
     onSecondary: () -> Unit,
 ) {
+    // The full-window warm scrim is a modal tap-catcher (taps are consumed and
+    // deliberately never dismiss the guide); the card's two real PICO Buttons
+    // are the only actions, so this raw clickable Box is an approved CE-010
+    // exception rather than a redrawn standard button.
+    // spatial-lint-disable-next-line CE-010
     Box(
         modifier = Modifier
             .fillMaxSize()

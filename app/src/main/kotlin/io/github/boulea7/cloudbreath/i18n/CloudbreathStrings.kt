@@ -275,7 +275,7 @@ object CloudbreathStrings {
             // of crashing the recent-records row during composition.
             JournalStats.parseDayKey(key)?.let { "${it.monthValue}月${it.dayOfMonth}日" } ?: key
         },
-        trendTitle = "近 7 天练习分钟",
+        trendTitle = "近 7 天练习（分钟）",
         trendDayLabels = listOf("一", "二", "三", "四", "五", "六", "日"),
         trendBarDescription = { d, m -> "周$d 练习 $m 分钟" },
         settingsTitle = "设置",
@@ -434,7 +434,7 @@ object CloudbreathStrings {
                 "${MONTH_ABBR_EN[it.monthValue - 1]} ${it.dayOfMonth}"
             } ?: key
         },
-        trendTitle = "Last 7 days · minutes",
+        trendTitle = "Last 7 days (minutes)",
         trendDayLabels = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"),
         trendBarDescription = { d, m -> "$d: $m min" },
         settingsTitle = "Settings",

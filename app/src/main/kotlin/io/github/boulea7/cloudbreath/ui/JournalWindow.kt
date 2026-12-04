@@ -3,6 +3,8 @@ package io.github.boulea7.cloudbreath.ui
 import android.view.KeyEvent as AndroidKeyEvent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,9 +15,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -27,19 +31,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.pico.spatial.ui.design.Button
 import com.pico.spatial.ui.design.ButtonDefaults
 import com.pico.spatial.ui.design.Icon
 import com.pico.spatial.ui.design.IconButton
-import com.pico.spatial.ui.design.LocalContentColor
 import com.pico.spatial.ui.design.Text
 import com.pico.spatial.ui.design.icons.PicoIcons
 import com.pico.spatial.ui.design.icons.outlined.ArrowLeft
 import com.pico.spatial.ui.design.icons.outlined.ArrowRight
+import com.pico.spatial.ui.foundation.hover.spatialHoverEffect
 import com.pico.spatial.ui.platform.containers.LocalSpatialNavigator
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -60,6 +67,25 @@ import io.github.boulea7.cloudbreath.tokens.spatialHitTarget
 
 /** Stable container id for the independent check-in journal window (SPEC 5.2). */
 const val CLOUDBREATH_JOURNAL_ID: String = "cloudbreath_journal"
+
+/**
+ * One-line bilingual subtitle for a recent-record row or a day-detail card
+ * (interaction P2-11): a guided-sequence record echoes its program name
+ * (`睡前放松 · 8 分钟` / `Wind-down · 8 min`); a plain single-mode record
+ * echoes the mode name (`4-7-8 呼吸 · 5 分钟` / `4-7-8 Breathing · 5 min`).
+ * The planned duration always goes through the localized minutes option so
+ * the unit follows the active locale.
+ */
+internal fun recentRecordSubtitle(record: CheckIn, copy: CloudbreathCopy): String {
+    val modeName = copy.modeName[BreathMode.fromId(record.mode)] ?: record.mode
+    val programName = record.programId?.let { copy.programName[it] }
+    val duration = copy.minutesOption(record.plannedMinutes)
+    return if (programName != null) {
+        "$programName · $duration"
+    } else {
+        "$modeName · $duration"
+    }
+}
 
 /**
  * The independent second planar window: four headline metrics, the Monday-first
@@ -135,6 +161,12 @@ internal fun JournalWindowContent(
     onToggleSession: () -> Unit = {},
     onStartFirst: () -> Unit = {},
     modifier: Modifier = Modifier,
+    /**
+     * Test seam for the calendar day drill-down: production starts with no
+     * selected day (`null`); the JVM store screenshot passes today's
+     * `yyyy-MM-dd` key to render the day-detail card deterministically.
+     */
+    initialSelectedDayKey: String? = null,
 ) {
     val ts = controller.settings.textScale
     val opaque = controller.settings.reduceTransparency
@@ -144,6 +176,11 @@ internal fun JournalWindowContent(
     val nowMs = remember { System.currentTimeMillis() }
     val today = remember(nowMs) { calendar.today(nowMs) }
     var yearMonth by remember { mutableStateOf(today.year to today.monthValue) }
+
+    // Calendar day drill-down (interaction P2-10): day key -> that day's
+    // check-ins; a cell is clickable only when its day has at least one record.
+    val recordsByDay = remember(view.revision) { JournalStats.groupByDay(view.checkIns) }
+    var selectedDayKey by remember { mutableStateOf(initialSelectedDayKey) }
 
     val month: CalendarMonth = remember(view.revision, yearMonth, today) {
         JournalStats.monthGrid(
@@ -162,8 +199,11 @@ internal fun JournalWindowContent(
     // strip is null outside RUNNING/PAUSED, so it is hidden when no session runs.
     val companion = BreathCompanionMapper.snapshot(controller.sessionStatus, controller.frame)
 
+    // Root Box hosts the journal glass Column plus the modal day-detail
+    // overlay stacked above it when a drill-down day is selected.
+    Box(modifier = modifier.fillMaxSize()) {
     Column(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
             .onPreviewKeyEvent { event ->
                 val native = event.nativeKeyEvent
@@ -231,6 +271,10 @@ internal fun JournalWindowContent(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(journalScrollState),
+                // Section-stack rhythm only: this column stacks whole sections
+                // (title / metrics / trend / calendar / recent records); every
+                // interactive control inside carries a 60dp spatial hit target.
+                // spatial-lint-disable-next-line SP-ERG-002
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
             // 1. Title + close -------------------------------------------------
@@ -256,12 +300,16 @@ internal fun JournalWindowContent(
                         color = CloudbreathTokens.TextPrimary,
                     )
                 }
+                // J6: the window close is a secondary glass control, matching
+                // the main screen's 设置/打卡日历 buttons and the settings
+                // subwindow close (warm GlassControl + warm ink), not a
+                // brand-blue primary action.
                 Button(
                     onClick = onClose,
                     modifier = Modifier.spatialHitTarget(),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = CloudbreathTokens.AccentSurface,
-                        contentColor = CloudbreathTokens.TextOnAccent,
+                        containerColor = CloudbreathTokens.GlassControl,
+                        contentColor = CloudbreathTokens.TextPrimary,
                     ),
                 ) {
                     Row(
@@ -271,7 +319,7 @@ internal fun JournalWindowContent(
                         Icon(
                             imageVector = PicoIcons.Outlined.ArrowLeft,
                             contentDescription = null,
-                            tint = CloudbreathTokens.TextOnAccent,
+                            tint = CloudbreathTokens.TextPrimary,
                             modifier = Modifier.size(20.dp),
                         )
                         Text(
@@ -346,6 +394,10 @@ internal fun JournalWindowContent(
                         opaque = opaque,
                     )
                     .padding(CloudbreathTokens.PanelPadding),
+                // The card's 10dp rhythm separates the nav row / weekday header
+                // / six-week grid groups; the week rows themselves use 4dp and
+                // every arrow/cell hit target is >= 60dp. Not button packing.
+                // spatial-lint-disable-next-line SP-ERG-002
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 val canGoNext = yearMonth.first < today.year ||
@@ -370,7 +422,7 @@ internal fun JournalWindowContent(
                         Icon(
                             imageVector = PicoIcons.Outlined.ArrowLeft,
                             contentDescription = copy.monthPrev,
-                            tint = LocalContentColor.current,
+                            tint = CloudbreathTokens.TextPrimary,
                             modifier = Modifier.size(24.dp),
                         )
                     }
@@ -389,7 +441,15 @@ internal fun JournalWindowContent(
                                 )
                             }
                         },
-                        enabled = canGoNext,
+                        // The PICO design ButtonDefaults.buttonColors only takes
+                        // container/content colors (no disabled* slots) and the
+                        // disabled IconButton fades its whole subtree (~0.3 alpha
+                        // in the r3 frame, which made the future-month chevron
+                        // nearly invisible). Keep the button enabled and guard
+                        // the click; the boundary state is expressed by the
+                        // full-opacity muted chevron on the opaque #F1EDE3
+                        // GlassControl fill (TextMuted on GlassControl is
+                        // ~5.1:1), matching the planned disabled colors.
                         modifier = Modifier.spatialHitTarget(),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = CloudbreathTokens.GlassControl,
@@ -400,13 +460,10 @@ internal fun JournalWindowContent(
                         Icon(
                             imageVector = PicoIcons.Outlined.ArrowRight,
                             contentDescription = copy.monthNext,
-                            // The disabled future-month arrow must stay legible on
-                            // the #F1EDE3 button: explicit muted ink at 65%
-                            // instead of LocalContentColor (which rendered too faint).
                             tint = if (canGoNext) {
                                 CloudbreathTokens.TextPrimary
                             } else {
-                                CloudbreathTokens.TextMuted.copy(alpha = 0.65f)
+                                CloudbreathTokens.TextMuted
                             },
                             modifier = Modifier.size(24.dp),
                         )
@@ -438,11 +495,20 @@ internal fun JournalWindowContent(
                     month.weeks.forEach { week ->
                         Row(modifier = Modifier.fillMaxWidth()) {
                             week.forEach { cell ->
+                                // MonthCell.date is the canonical LocalDate; its
+                                // toString() is exactly the CheckIn.date key.
+                                val cellDayKey = cell.date.toString()
+                                val dayHasRecords = recordsByDay[cellDayKey]?.isNotEmpty() == true
                                 CalendarCell(
                                     cell = cell,
                                     copy = copy,
                                     textScale = ts,
                                     modifier = Modifier.weight(1f),
+                                    onClick = if (dayHasRecords) {
+                                        { selectedDayKey = cellDayKey }
+                                    } else {
+                                        null
+                                    },
                                 )
                             }
                         }
@@ -524,6 +590,123 @@ internal fun JournalWindowContent(
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
         } // scroll box
+    } // journal glass Column
+
+        // Calendar day drill-down card (interaction P2-10): stacked above the
+        // journal tree with its own warm scrim; scrim tap and close button both
+        // clear the selection. The list reuses RecentRecordRow so each record
+        // shows its localized date, program/mode subtitle and completion tag.
+        selectedDayKey?.let { dayKey ->
+            DayRecordsOverlay(
+                dayKey = dayKey,
+                records = JournalStats.recordsForDay(view.checkIns, dayKey),
+                copy = copy,
+                textScale = ts,
+                opaque = opaque,
+                onDismiss = { selectedDayKey = null },
+            )
+        }
+    } // root overlay Box
+}
+
+/**
+ * Modal card listing every [CheckIn] of one calendar day. The full-window
+ * [CloudbreathTokens.Scrim] dismisses on tap; the glass card consumes its own
+ * taps so interaction inside the list never reaches the scrim. The header
+ * close uses the same de-emphasized GlassControl language as the journal and
+ * settings window close buttons.
+ */
+@Composable
+private fun DayRecordsOverlay(
+    dayKey: String,
+    records: List<CheckIn>,
+    copy: CloudbreathCopy,
+    textScale: Float,
+    opaque: Boolean,
+    onDismiss: () -> Unit,
+) {
+    // Modal scrim: tapping the dim area closes the day card. This is a scrim
+    // rather than a redrawn button; the card's PICO close Button is the
+    // standard interaction control (approved CE-010 exception).
+    // spatial-lint-disable-next-line CE-010
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(CloudbreathTokens.Scrim)
+            .clickable { onDismiss() },
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            modifier = Modifier
+                .width(560.dp)
+                .heightIn(max = 720.dp)
+                .cloudGlassSurface(
+                    shape = RoundedCornerShape(CloudbreathTokens.RadiusWindow),
+                    fill = CloudbreathTokens.GlassElevated,
+                    opaque = opaque,
+                )
+                .padding(CloudbreathTokens.WindowPadding)
+                // Consume taps on the card itself so they do not dismiss via scrim.
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                ) { },
+            verticalArrangement = Arrangement.spacedBy(CloudbreathTokens.GapMin),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = copy.recordDate(dayKey),
+                    fontSize = CloudbreathTokens.scaled(CloudbreathTokens.TitleSize, textScale),
+                    fontWeight = CloudbreathTokens.StrongWeight,
+                    color = CloudbreathTokens.TextPrimary,
+                )
+                Button(
+                    onClick = onDismiss,
+                    modifier = Modifier.spatialHitTarget(),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = CloudbreathTokens.GlassControl,
+                        contentColor = CloudbreathTokens.TextPrimary,
+                    ),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(
+                            imageVector = PicoIcons.Outlined.ArrowLeft,
+                            contentDescription = null,
+                            tint = CloudbreathTokens.TextPrimary,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Text(
+                            text = copy.journalClose,
+                            fontSize = CloudbreathTokens.scaled(CloudbreathTokens.MetaSize, textScale),
+                            fontWeight = CloudbreathTokens.StrongWeight,
+                        )
+                    }
+                }
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 560.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                records.forEach { record ->
+                    RecentRecordRow(
+                        record = record,
+                        copy = copy,
+                        textScale = textScale,
+                        opaque = opaque,
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -555,9 +738,14 @@ private fun JournalScrollBottomFade(visible: Boolean, modifier: Modifier = Modif
 /**
  * Near-7-day minutes bar card. [minutes] is oldest -> today (last bar is
  * today): the today bar uses the brand accent, earlier positive bars use a
- * 35% accent wash, and zero-day bars render a 3dp HairlineStrong placeholder
- * so the seven-column rhythm stays stable. Bar heights scale 4..44dp against
- * the week's maximum. Each bar exposes a bilingual content description.
+ * 35% accent wash, and zero-day bars render a 6dp rounded 20% TextMuted
+ * placeholder (not a hairline that reads as a stray rule) so the seven-column
+ * rhythm stays stable. Each column carries a fixed 18dp value slot above the
+ * bar: only the week's tallest positive bar and the today bar print the minute
+ * count (the card title carries the 分钟/minutes unit); every other slot stays
+ * empty so all bar bottoms stay aligned. A 1dp warm HairlineStrong baseline
+ * sits between each bar and its weekday label. Bar heights scale 6..44dp
+ * against the week's maximum. Each bar exposes a bilingual content description.
  */
 @Composable
 private fun WeeklyTrendCard(
@@ -596,14 +784,19 @@ private fun WeeklyTrendCard(
         ) {
             minutes.forEachIndexed { index, minutesValue ->
                 val isToday = index == minutes.lastIndex
+                val isPeak = minutesValue > 0 && minutesValue == maxMinutes
+                // Only the tallest bar and today's bar carry a number; the
+                // fixed slot keeps the column rhythm and bar-bottom alignment.
+                val showValue = isToday || isPeak
                 val label = dayLabels.getOrElse(index) { index.toString() }
+                val isZero = minutesValue <= 0
                 val barColor = when {
-                    minutesValue <= 0 -> CloudbreathTokens.HairlineStrong
+                    isZero -> CloudbreathTokens.TextMuted.copy(alpha = 0.20f)
                     isToday -> CloudbreathTokens.AccentSurface
                     else -> CloudbreathTokens.AccentSurface.copy(alpha = 0.35f)
                 }
-                val barHeight = if (minutesValue <= 0) {
-                    3.dp
+                val barHeight = if (isZero) {
+                    6.dp
                 } else {
                     (4f + 40f * (minutesValue.toFloat() / maxOf(1, maxMinutes))).dp
                 }
@@ -615,11 +808,36 @@ private fun WeeklyTrendCard(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .height(18.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (showValue) {
+                            Text(
+                                text = minutesValue.toString(),
+                                fontSize = CloudbreathTokens.scaled(CloudbreathTokens.MetaSize, textScale),
+                                fontWeight = CloudbreathTokens.StrongWeight,
+                                color = CloudbreathTokens.TextSecondary,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
                             .height(barHeight)
-                            .background(barColor, RoundedCornerShape(4.dp))
+                            .background(
+                                barColor,
+                                RoundedCornerShape(if (isZero) 3.dp else 4.dp),
+                            )
                             .semantics {
                                 contentDescription = copy.trendBarDescription(label, minutesValue)
                             },
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(CloudbreathTokens.HairlineStrong),
                     )
                     Text(
                         text = label,
@@ -676,11 +894,23 @@ private fun CalendarCell(
     copy: CloudbreathCopy,
     textScale: Float,
     modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
 ) {
     val shape = RoundedCornerShape(CloudbreathTokens.RadiusCell)
     Box(
         modifier = modifier
-            .height(50.dp)
+            // SPEC 5.2: visual cell >= 56dp; spatialHitTarget raises the
+            // gaze/pinch hot zone to the 60dp ergonomic minimum.
+            .heightIn(min = 56.dp)
+            .spatialHitTarget()
+            .spatialHoverEffect()
+            .then(
+                if (onClick != null) {
+                    Modifier.clickable(role = Role.Button, onClick = onClick)
+                } else {
+                    Modifier
+                },
+            )
             .padding(2.dp)
             .semantics {
                 contentDescription = copy.calendarCellDescription(
@@ -734,6 +964,19 @@ private fun CalendarCell(
                 }
             }
         }
+        // V15/J5: a solid accent dot at the top-end corner reinforces today
+        // even on the deepest tier-4 blue fill where the gradient ring alone
+        // can compete with the cell's strong fill. The 1.5dp TodayRing stays.
+        if (cell.isToday) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(4.dp)
+                    .size(6.dp)
+                    .clip(CircleShape)
+                    .background(CloudbreathTokens.AccentSurface),
+            )
+        }
     }
 }
 
@@ -744,7 +987,6 @@ private fun RecentRecordRow(
     textScale: Float,
     opaque: Boolean,
 ) {
-    val modeName = copy.modeName[BreathMode.fromId(record.mode)] ?: record.mode
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -766,10 +1008,12 @@ private fun RecentRecordRow(
                 color = CloudbreathTokens.TextPrimary,
             )
             Text(
-                text = "$modeName · ${copy.minutesOption(record.plannedMinutes)}",
+                text = recentRecordSubtitle(record, copy),
                 fontSize = CloudbreathTokens.scaled(CloudbreathTokens.MetaSize, textScale),
                 fontWeight = CloudbreathTokens.BodyWeight,
                 color = CloudbreathTokens.TextMuted,
+                overflow = TextOverflow.Ellipsis,
+                maxLines = 1,
             )
         }
         RecordTag(

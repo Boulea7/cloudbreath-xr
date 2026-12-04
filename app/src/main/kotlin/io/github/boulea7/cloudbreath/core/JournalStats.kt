@@ -79,6 +79,24 @@ object JournalStats {
     fun activeDayKeys(checkIns: List<CheckIn>): Set<String> =
         countedRecords(checkIns).map { it.date }.toSet()
 
+    /**
+     * Groups ALL check-ins (including sub-60s early ends) by their canonical
+     * `yyyy-MM-dd` day key for the calendar day drill-down (interaction
+     * P2-10). A cell is drillable whenever its day has any record.
+     */
+    fun groupByDay(checkIns: List<CheckIn>): Map<String, List<CheckIn>> =
+        checkIns.groupBy { it.date }
+
+    /**
+     * Every check-in attributed to [dayKey], newest ended-at first (stable id
+     * tie-break), for the journal day-detail card. Unlike [recent] this is not
+     * capped: a busy day may hold more than the recent list's 20-row bound.
+     */
+    fun recordsForDay(checkIns: List<CheckIn>, dayKey: String): List<CheckIn> =
+        groupByDay(checkIns)[dayKey]
+            ?.sortedWith(compareByDescending<CheckIn> { it.endedAtEpochMs }.thenBy { it.id })
+            ?: emptyList()
+
     /** Sum of actual seconds of lighting records on [dayKey]. */
     fun dayActiveSeconds(checkIns: List<CheckIn>, dayKey: String): Int =
         countedRecords(checkIns)

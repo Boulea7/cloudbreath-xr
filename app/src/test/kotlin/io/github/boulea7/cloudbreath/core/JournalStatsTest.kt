@@ -291,4 +291,58 @@ class JournalStatsTest {
         assertTrue(snapshot.todayChecked)
         assertEquals(2, snapshot.streak)
     }
+
+    @Test
+    fun groupByDayKeysMatchCanonicalDateKeys() {
+        val records = listOf(
+            checkIn("a", "2026-12-04", 300),
+            checkIn("b", "2026-12-04", 180),
+            checkIn("c", "2026-12-03", 300),
+        )
+        val grouped = JournalStats.groupByDay(records)
+        assertEquals(setOf("2026-12-03", "2026-12-04"), grouped.keys)
+        assertEquals(2, grouped["2026-12-04"]?.size)
+        assertEquals(1, grouped["2026-12-03"]?.size)
+    }
+
+    @Test
+    fun recordsForDayFiltersOnlyThatDayAndSortsNewestFirst() {
+        // Two sessions on 2026-12-04 with distinct end instants; one on 12-03.
+        val olderToday = checkIn(
+            id = "today-early",
+            date = "2026-12-04",
+            seconds = 300,
+            endedAt = nowAt("2026-12-04", 10),
+        )
+        val newerToday = checkIn(
+            id = "today-late",
+            date = "2026-12-04",
+            seconds = 600,
+            endedAt = nowAt("2026-12-04", 19),
+        )
+        val yesterday = checkIn("yesterday", "2026-12-03", 300, endedAt = nowAt("2026-12-03", 19))
+        val dayRecords = JournalStats.recordsForDay(
+            listOf(yesterday, olderToday, newerToday),
+            "2026-12-04",
+        )
+        assertEquals(listOf("today-late", "today-early"), dayRecords.map { it.id })
+        // A day with no records returns an empty list (drill-down never opens).
+        assertTrue(JournalStats.recordsForDay(listOf(yesterday, olderToday), "2026-12-05").isEmpty())
+    }
+
+    @Test
+    fun recordsForDayHandlesCrossMonthAndCrossYearKeys() {
+        // The December grid's leading padding cell is 2026-11-30 and the
+        // January grid's trailing cells are 2027-01-01..10; keys must filter
+        // across month/year boundaries without date arithmetic surprises.
+        val nov30 = checkIn("nov-end", "2026-11-30", 1_200, endedAt = nowAt("2026-11-30", 19))
+        val dec1 = checkIn("dec-start", "2026-12-01", 300, endedAt = nowAt("2026-12-01", 19))
+        val jan1 = checkIn("jan-start", "2027-01-01", 300, endedAt = nowAt("2027-01-01", 19))
+
+        assertEquals(listOf("nov-end"), JournalStats.recordsForDay(listOf(nov30, dec1, jan1), "2026-11-30").map { it.id })
+        assertEquals(listOf("dec-start"), JournalStats.recordsForDay(listOf(nov30, dec1, jan1), "2026-12-01").map { it.id })
+        assertEquals(listOf("jan-start"), JournalStats.recordsForDay(listOf(nov30, dec1, jan1), "2027-01-01").map { it.id })
+        // Malformed / unknown keys simply match nothing.
+        assertTrue(JournalStats.recordsForDay(listOf(nov30), "2026/11/30").isEmpty())
+    }
 }
